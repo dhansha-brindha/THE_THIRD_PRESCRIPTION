@@ -1,196 +1,133 @@
 # Testing Specifications
 
+> Version 0.3 --- Final pre-implementation test plan aligned with
+> `database_schema.md`, `api_specification.md`,
+> `ai_extraction_contract.md`, `medication_safety_rules.md`,
+> `evidence_sources.md`, and `frontend_screen_specifications.md`.
+
 ## 1. Purpose
 
-Define the minimum test plan for **The Third Prescription** before implementation. Tests should verify reliable data handling, deterministic analysis, traceable findings, and safe behavior when information is missing or ambiguous.
+Define the minimum test plan for **The Third Prescription** before implementation. Tests verify reliable data handling, deterministic analysis, traceable findings, confirmation and consent auditability, patient isolation, refreshable UI hydration, and safe behavior when information is missing or ambiguous.
 
 This document is an implementation specification. It does not establish clinical thresholds, validate medical rules, or authorize clinical use.
 
 ## 2. Safety and Test Principles
 
-- Use synthetic patient and prescription data only.
+- Use synthetic patient and prescription data only (`consent_status = "synthetic_demo"`).
 - Keep clinical rule definitions separate from test fixtures.
-- Use mock or explicitly test-only rule values; never present them as real clinical thresholds.
+- Use mock or explicitly `synthetic_test_only` rule values; never present them as real clinical thresholds.
+- Never activate unreviewed clinical rules (`reviewed_clinical` rules without `reviewed` evidence) and block `synthetic_demo_only` runs on real patient profiles (`consent_status != "synthetic_demo"`).
 - Never treat missing, ambiguous, or unconfirmed information as proof of safety.
-- Every generated finding must be traceable to its input records, rule identifier, rule version, and evidence reference.
-- Preserve the original source and extracted values; confirmation should create a traceable update rather than erase provenance.
+- Every generated finding must be traceable to its input records, `patient_context_snapshot`, rule identifier (nullable only for stack-level uncertainty findings), rule version, `rule_origin`, and evidence reference.
+- Preserve the original source and extracted values; confirmation (`medication_confirmations`) and clinician consent (`clinician_patient_consents`) must use append-only records rather than overwriting history.
 - Tests must verify that the system does not recommend starting, stopping, or changing medication.
 - A passing software test does not establish clinical validity.
 
 ## 3. Unit Tests
 
-### 3.1 Prescription extraction contract
+### 3.1 Prescription extraction contract & idempotency
 
 Test that:
-- Valid extraction output matches the agreed schema.
-- Required fields are checked.
-- Unknown or unreadable fields remain explicitly unknown.
-- Confidence and uncertainty fields are preserved.
-- Invalid JSON or malformed output is rejected safely.
-- The system does not silently invent a dose, frequency, duration, route, or prescriber.
-- Original extracted text and source identifiers remain linked to the result.
+- Valid extraction output matches the strict Pydantic v2 schema (`extra="forbid"`) in `ai_extraction_contract.md`.
+- Canonical `source_type` rejects invalid values (such as legacy `"prescription_image"`) and accepts only `image`, `pdf`, `typed_text`, `patient_reported`.
+- `POST /sources` accepts JSON `typed_text` / `patient_reported`, while `POST /sources/upload` validates multipart `image` / `pdf` MIME type and `MAX_UPLOAD_BYTES`.
+- `POST /extract` computes `extraction_status` (`extracted`, `needs_confirmation`, `unreadable`, `failed`) consistently with item uncertainty.
+- Idempotency: calling `POST /extract` with `force_reextract = false` on an already extracted source returns existing items without creating duplicate `prescription_items`.
+- Re-extraction: calling `POST /extract` with `force_reextract = true` on unconfirmed items marks prior rows `is_superseded = true` and increments `extraction_version` without erasing prior records.
+- Unknown or unreadable fields remain explicitly `null`; `confidence` is validated within `[0.0, 1.0]`.
+- Invalid JSON, unexpected extra fields, or malformed model output is rejected safely.
 
-### 3.2 Medication normalization
+### 3.2 Medication confirmation audit history & normalization
 
 Test that:
-- Known brand names map to the expected generic ingredient in the test catalogue.
-- Equivalent ingredient names normalize consistently.
-- Strength, dose, and units are parsed without losing the original value.
-- Different strengths are not treated as identical.
-- Combination products retain all listed active ingredients.
-- Ambiguous names or strengths produce `needs_confirmation`.
-- Unknown medicines remain unresolved rather than being guessed.
-- Normalization preserves the original brand and source text.
+- `POST /medications/confirm` derives `actor_user_id` from verified authentication and appends a row in `medication_confirmations` storing `previous_values`, `confirmed_values`, `confirmed_by_role`, `actor_user_id`, and `confirmed_at`.
+- Multiple consecutive confirmations/edits append new audit events without overwriting prior audit records or erasing original `source_text`.
+- Known synthetic brand names map to canonical entries in the approved test catalogue.
+- Combination products populate `ingredient_components` with separate per-ingredient strengths (`{active_ingredient, strength_value, strength_unit}`).
+- Equivalent ingredient names normalize consistently, and different strengths are not treated as identical.
+- Ambiguous or unknown names/strengths produce `normalization_status = "ambiguous"` or `"unverified"` and keep `needs_confirmation = true`.
 
 ### 3.3 Source provenance and medication status
 
 Test that:
-- Each medication entry retains its source identifier.
-- Entries can be classified as active, discontinued, historical, leftover, OTC, or uncertain.
-- A discontinued or historical item is not silently treated as active.
-- Uncertain status is visible to the analysis layer.
-- Adding a new source does not overwrite earlier source records.
-- Corrections and confirmations are auditable.
+- Each medication entry retains its `source_id`, `source_label`, and `prescriber_label`.
+- Entries classify strictly into `active`, `discontinued`, `historical`, `leftover`, `otc`, or `uncertain`.
+- `discontinued` or `historical` items are preserved in the stack and excluded from active daily exposure calculations.
+- Uncertain status (`uncertain`) remains visible and ineligible for definitive threshold clearance.
+- Adding a new source never overwrites earlier source records.
 
-### 3.4 Stack consolidation
-
-Test that:
-- Entries from multiple sources can be represented in one stack.
-- Duplicate ingredient candidates are surfaced for review.
-- Distinct medicines are not merged merely because their names look similar.
-- Dose and schedule details remain attached to the correct source entry.
-- The stack can be reconstructed from its source records.
-- A new prescription triggers a new analysis snapshot rather than mutating an old result.
-
-### 3.5 Deterministic safety engine
-
-Use mock rules and test-only values. Test that:
-- The same input snapshot and rule version produce the same result.
-- Cumulative calculations include only entries eligible under the test rule.
-- Unit conversions are explicit and tested.
-- Duplicate-ingredient logic detects the configured test cases.
-- Multi-agent rules evaluate the complete eligible stack, not only pairs.
-- Timing rules use the schedule data supplied to the rule.
-- Findings include the rule identifier and version.
-- Findings include the calculation inputs and result where applicable.
-- The engine does not generate a clinical conclusion when required inputs are missing.
-- The engine does not invent a rule or threshold.
-- A rule with missing evidence metadata cannot produce a fully supported finding.
-
-### 3.6 Insufficient information and uncertainty
+### 3.4 Stack persistence, consolidation & cross-patient guard
 
 Test that:
-- Missing strength, dose, frequency, duration, or timing is represented explicitly.
-- Ambiguous extraction results require confirmation.
-- Conflicting source values are not silently resolved.
-- Missing data can produce `insufficient_information`.
-- The interface never labels an incomplete analysis as definitively safe.
-- The user can identify which fields need confirmation.
+- `POST /stacks` and `GET /stacks/{stack_id}` persist and reconstruct `medication_stacks` (`previous_stack_id`, `trigger_source_id`) and `medication_stack_items`.
+- `POST /stacks` rejects any `prescription_item_id` belonging to a different `patient_id` (`403`/`422`), preventing cross-patient item injection.
+- Unconfirmed/uncertain items remain attached (`included_in_evaluation = false`) so they appear in `stack_snapshot` and reports while excluded from threshold arithmetic.
+- Entries from multiple sources appear together without merging distinct items merely because names look similar.
+- Adding a third prescription creates a new stack linked via `previous_stack_id` and triggers a new `analysis_runs` snapshot rather than mutating an earlier run.
 
-### 3.7 Evidence and auditability
+### 3.5 Deterministic safety engine, rule governance & repository parity
+
+Use `synthetic_test_only` rules and test-only thresholds. Test that:
+- Fixed `stack_snapshot`, `patient_context_snapshot`, and rule version produce bit-for-bit reproducible results.
+- `reviewed_clinical` rules with `unreviewed` or `rejected` evidence—or `status != "active"`—are strictly blocked by the rule registry.
+- `POST /analyze` blocks `rule_mode = "synthetic_demo_only"` when `patients.consent_status != "synthetic_demo"`.
+- `synthetic_test_only` rules run only when `rule_mode = "synthetic_demo_only"` on synthetic demo profiles and carry `rule_origin = "synthetic_test_only"` and `evidence_tier = "synthetic_test_only"`.
+- Stack-level `insufficient_information` / `needs_confirmation` findings persist cleanly with nullable `risk_findings.rule_id`.
+- Combination-product `ingredient_components` contribute accurate per-ingredient daily exposure sums.
+- In-memory and Supabase repositories resolve identical deterministic UUIDs / `rule_code` + `source_code` lookups (`SYNTH-EVD-*`).
+- Findings use only canonical statuses: `potential_concern`, `no_configured_rule_triggered`, `insufficient_information`, `needs_confirmation`.
+
+### 3.6 Insufficient information, patient context & uncertainty
 
 Test that:
-- Each rule-based finding references an existing evidence record.
-- Evidence references retain source title, organization, URL or identifier, and review metadata where available.
-- The exact rule version used by an analysis remains retrievable.
-- Analysis snapshots are immutable after creation.
-- Re-analysis creates a new run with a new timestamp and version references.
-- A report can be traced back to the analysis run that generated it.
+- Missing strength, dose, frequency, or timing prevents threshold calculations and produces `insufficient_information` or `needs_confirmation`.
+- Missing required `patient_contexts` fields (e.g., Scenario 4 omitting `renal_status` or `age_years`) cause context-dependent rules to return `insufficient_information` with exact `missing_context` entries.
+- Conflicting source values or ambiguous normalization are never silently resolved.
+- Absence of triggered rules returns `no_configured_rule_triggered` with limitations and never claims the stack is "safe".
+
+### 3.7 Evidence, snapshots and auditability
+
+Test that:
+- Each rule-based finding references an existing `evidence_sources` record, `supporting_section`, `context_requirements`, and `rule_limitations`.
+- `GET /evidence/{evidence_id}` supports both deterministic UUID and `source_code` lookups without fabricating excerpts.
+- `analysis_runs` freeze `stack_snapshot`, `patient_context_snapshot`, `previous_analysis_id`, and `trigger_source_id` immutably.
+- Every report links back to its `analysis_id`, `engine_version`, `rule_mode`, and informational-only disclaimer.
 
 ## 4. Integration Tests
 
 Test the end-to-end workflow using synthetic fixtures:
 
-1. Upload or enter a synthetic prescription source.
-2. Create an extraction result using a mocked extraction response.
-3. Confirm or correct extracted medication details.
-4. Normalize medication names and ingredients.
-5. Add confirmed entries to a medication stack.
-6. Run the deterministic analysis engine.
-7. Retrieve findings and their evidence references.
-8. Generate a clinician-review report.
-
-Verify that:
-- Source provenance is preserved throughout the workflow.
-- Unconfirmed data remains visibly uncertain.
-- Analysis results are linked to the correct stack snapshot.
-- Failures at one stage do not create misleading successful results.
-- Retrying a request does not create unintended duplicate records.
-- Adding a third synthetic prescription causes a fresh full-stack evaluation.
+1. Create a synthetic patient (`POST /patients`) and structured context (`PUT /patients/{patient_id}/context`).
+2. Grant and list clinician consent (`POST /patients/{patient_id}/consents`, `GET /patients/{patient_id}/consents`), verify clinician read/review access, then test revocation (`POST .../revoke`) and withdrawal (`POST .../consent/withdraw`).
+3. Register synthetic typed/uploaded sources (`POST /sources`, `POST /sources/upload`) and list them (`GET /patients/{patient_id}/sources`).
+4. Extract medication details (`POST /extract`) and test `GET /sources/{source_id}` refresh and idempotency (`force_reextract = false`).
+5. Confirm/correct extracted fields (`POST /medications/confirm`) and verify the append-only `medication_confirmations` audit row.
+6. Create and retrieve the consolidated stack (`POST /stacks`, `GET /patients/{patient_id}/stacks`, `GET /stacks/{stack_id}`).
+7. Run deterministic analysis (`POST /analyze`) and retrieve the immutable snapshot (`GET /patients/{patient_id}/analyses`, `GET /analyses/{analysis_id}`).
+8. Retrieve evidence (`GET /evidence/{evidence_id}`) and clinician review report (`GET /reports/{analysis_id}`).
+9. Add a third synthetic prescription (Source C), rebuild the stack with `previous_stack_id` and `trigger_source_id`, re-run `POST /analyze` with `previous_analysis_id`, and verify full-stack re-evaluation creates a fresh snapshot surfacing the new finding.
 
 ## 5. User Interface Tests
 
-Cover these states on the dashboard, intake, stack, analysis, evidence, and report screens:
+Cover all 8 states across the 6 screens and verify **page-refresh hydration** (navigating directly to or reloading Dashboard, Intake, Stack, Analysis, Evidence Explorer, and Report re-hydrates data from backend `GET` endpoints):
+- Empty, Loading, Successful, Partial extraction, Needs-confirmation, Insufficient-information, Error, and No-configured-rule-triggered states.
+- Distinguishable confirmed vs. needs-confirmation entries, visible source labels, `synthetic_test_only` indicators, non-color-only badges, and no reassuring "safe" or prescriptive language.
 
-- Empty state
-- Loading state
-- Successful state
-- Partial extraction state
-- Needs-confirmation state
-- Insufficient-information state
-- Error state
-- No-findings state
+## 6. Security, Consent, Patient Isolation and Privacy Tests
 
-Specific checks:
-- The user can distinguish confirmed and unconfirmed medication entries.
-- Source labels are visible beside relevant entries.
-- Findings show their explanation and evidence reference.
-- The interface does not use reassuring language when analysis is incomplete.
-- The Stack Timeline clearly shows when the third source is added and that the entire stack is re-evaluated.
-- The report contains a clear informational-use disclaimer.
-- Important status indicators are not conveyed by color alone.
+- Verify authentication (`401`) and verified token identity derivation (`owner_user_id`, `granted_by_user_id`, `actor_user_id` ignore request-body spoofing).
+- Verify **patient isolation** at both API and Supabase RLS layers (without `service_role` bypasses): User A cannot access User B's patient, context, consents, sources, items, stacks, analyses, or reports.
+- Verify non-null `owner_user_id` requirement in Supabase schema/RLS.
+- Verify append-only `clinician_patient_consents`: `UPDATE`/`DELETE` attempts are denied; expired or revoked consents and `consent_status = "withdrawn"` block clinician access immediately.
+- Verify `POST /stacks` rejects cross-patient `prescription_item_ids`.
+- Verify `POST /analyze` blocks `synthetic_demo_only` on non-synthetic patients.
+- Verify upload MIME/size restrictions (`MAX_UPLOAD_BYTES`), private storage isolation, server-only secrets (`GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`), `.env*` Git exclusion, and PHI-redacted logs.
 
-## 6. Security and Privacy Tests
+## 7. Continuous Integration Checks
 
-- Verify authorization checks for every patient, source, stack, analysis, and report endpoint.
-- Verify Supabase Row Level Security policies prevent cross-user access.
-- Verify uploaded files are restricted by allowed type and configured size limit.
-- Verify private prescription files are not publicly accessible.
-- Verify secrets and API keys are read from environment variables.
-- Verify `.env` files containing secrets are excluded from Git.
-- Verify logs do not expose prescription text, personal identifiers, or other sensitive health information.
-- Verify errors do not return internal stack traces or secrets to the client.
-- Verify users cannot access another user's report by guessing an identifier.
+- Frontend ESLint (`npm run lint`), TypeScript (`npx tsc --noEmit`), Vitest (`npx vitest run`), production build (`npm run build`).
+- Backend lint (`ruff check .`), unit, integration, contract, consent, and patient-isolation tests (`pytest`).
 
-## 7. Synthetic Test Fixtures
+## 8. Acceptance Criteria & Release Gate
 
-Create a small, clearly labelled synthetic fixture set containing:
-- One prescription source with a clear single-ingredient medicine.
-- Two sources with a repeated active ingredient under different test brand names.
-- A combination product with multiple ingredients.
-- A source with an unreadable or ambiguous strength.
-- A source with missing frequency or timing.
-- A discontinued or historical medication.
-- A scenario where adding a third source changes the output under a mock compound rule.
-
-All fixture names, people, prescriptions, and rule values must be fictional. Clearly mark all mock thresholds and outcomes as test-only.
-
-## 8. Continuous Integration Checks
-
-Recommended checks for each pull request or commit:
-- Frontend lint
-- Frontend type checking
-- Frontend unit/component tests
-- Backend formatting and lint checks
-- Backend unit tests with `pytest`
-- Backend integration tests using isolated test configuration
-- API schema or contract validation
-- Build verification
-
-Do not connect CI to production patient data or production secrets.
-
-## 9. Acceptance Criteria
-
-The testing baseline is acceptable when:
-- Core extraction and normalization contracts have automated tests.
-- Ambiguous and missing information is handled safely.
-- Deterministic engine behavior is reproducible for a fixed input and rule version.
-- Findings preserve rule and evidence traceability.
-- End-to-end synthetic workflow tests pass.
-- The third-prescription scenario demonstrates full-stack re-analysis.
-- Authorization and privacy checks pass.
-- The application clearly communicates that outputs are informational and require qualified clinician review.
-
-## 10. Release Gate
-
-Do not describe the prototype as clinically validated or ready for clinical decision-making. Before any real-world clinical use, the medication catalogue, rule logic, evidence, thresholds, workflows, privacy controls, and intended use would require appropriate qualified clinical, regulatory, security, and legal review.
+All contract, auditability, consent, patient-isolation, uncertainty, and Source A → B → C re-analysis tests pass using synthetic fixtures only. Passing software tests does not establish clinical validation; real-world use requires qualified clinical, regulatory, security, and legal review.

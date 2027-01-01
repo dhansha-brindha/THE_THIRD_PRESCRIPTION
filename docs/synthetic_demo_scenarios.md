@@ -19,7 +19,8 @@ after verified normalization.
     entry.
 -   Test setup: the test fixture's approved synthetic medication
     dictionary maps two entries to the same placeholder ingredient
-    identifier.
+    identifier, linked to `SYNTH-DUP-001` (`synthetic_test_only`) and
+    `SYNTH-EVD-001`.
 -   Expected system behavior:
     -   Preserve all three source records.
     -   Show the source of each entry.
@@ -70,10 +71,12 @@ conclusion.
 
 -   Add two fictional, verified ingredient identifiers that a reviewed
     test rule references.
--   Omit a patient-context field required by that rule.
+-   Omit a required field in `patient_contexts` (for example `renal_status`
+    or `age_years`) via `PUT /patients/{patient_id}/context` or
+    `POST /analyze`.
 -   Expected system behavior:
     -   Identify the applicable rule as context-dependent.
-    -   List the missing context.
+    -   List the missing context in `missing_context`.
     -   Return `insufficient_information` or `needs_confirmation`.
     -   Do not label the combination safe or unsafe without satisfying
         the rule's conditions.
@@ -119,6 +122,7 @@ conclusion.
 
 ## Change log
 
-  Version   Change
-  --------- -------------------------------------
-  0.1       Initial synthetic demo scenario set
+| Version | Change |
+| --- | --- |
+| 0.1 | Initial synthetic demo scenario set |
+| 0.2 | Linked Scenario 1 & 4 to `SYNTH-*` test-only rule/evidence IDs and `patient_contexts` |

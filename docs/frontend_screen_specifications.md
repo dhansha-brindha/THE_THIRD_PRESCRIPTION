@@ -1,13 +1,15 @@
 # The Third Prescription --- Frontend Screen Specifications
 
-> Version 0.1 --- implementation preparation draft. The exported Stitch
-> screens are the visual reference. Keep the UI informational,
-> accessible, and explicit about uncertainty.
+> Version 0.3 --- Final pre-implementation specification. The exported
+> Stitch screens are the visual reference. Keep the UI informational,
+> accessible, explicit about uncertainty, and resilient to page reload
+> and navigation.
 
 ## Product-wide UI requirements
 
 -   Use the existing Stitch design direction as the starting point.
--   Frontend: Next.js + React.
+-   Frontend: Next.js + React + Tailwind CSS v4 (`@theme` tokens in
+    `globals.css`).
 -   Use consistent typography, spacing, buttons, cards, tables, and
     status indicators.
 -   Support desktop-first judging demo while keeping layouts responsive.
@@ -16,14 +18,24 @@
 -   Never use color alone to communicate a risk state.
 -   Show source attribution and confirmation status wherever medication
     entries appear.
--   Never present "no configured rule triggered" as proof that a
+-   Never present `no_configured_rule_triggered` as proof that a
     medication stack is safe.
 -   Do not offer medication start, stop, or dose-change instructions.
+-   **Refresh & navigation hydration:** Every screen must hydrate from
+    backend `GET` endpoints (using URL query/route IDs or active
+    `patient_id` selection) rather than relying solely on transient
+    in-memory React state.
 
 ## Screen 1 --- Dashboard
 
 **Goal:** Give a quick overview of the consolidated medication stack and
 recent analysis.
+
+Data hydration: `GET /patients`, `GET /patients/{patient_id}`,
+`GET /patients/{patient_id}/sources`,
+`GET /patients/{patient_id}/stacks`,
+`GET /patients/{patient_id}/analyses`, and `GET /analyses/{analysis_id}`
+(supporting `previous_analysis_id` and `trigger_source_id` comparison).
 
 Required elements: - Page title and synthetic patient/demo label. -
 Count of medication entries and source documents. - Summary of active,
@@ -33,9 +45,9 @@ Prescription timeline / stack progression component.
 
 Signature interaction: 1. Show the stack after Source A. 2. Add Source B
 and show the updated stack. 3. Add Source C and trigger a full-stack
-re-analysis. 4. Compare the before and after findings. 5. Make clear
-that the change is a newly detected potential concern, not a treatment
-instruction.
+re-analysis. 4. Compare the before and after findings via
+`previous_analysis_id`. 5. Make clear that the change is a newly
+detected potential concern, not a treatment instruction.
 
 States: - Empty stack - Loading - Analysis complete - Insufficient
 information - Analysis error
@@ -44,11 +56,21 @@ information - Analysis error
 
 **Goal:** Add prescription information from fragmented sources.
 
-Required elements: - Upload area for image or PDF. - Typed-text entry
-option. - Source type selector. - Optional source label and prescription
-date. - Extraction progress state. - Extracted medication review list. -
-Visible uncertainty and missing-field indicators. - Confirm/correct
-action before entries are eligible for applicable rule evaluation.
+Data hydration & actions: `POST /sources` (JSON for `typed_text` /
+`patient_reported`), `POST /sources/upload` (`multipart/form-data` for
+`image` / `pdf`), `POST /extract`, `GET /patients/{patient_id}/sources`,
+`GET /sources/{source_id}` (reloads extraction items and warnings after
+navigation/refresh), and `POST /medications/confirm`.
+
+Required elements: - Upload area for image (`image/png`, `image/jpeg`)
+or PDF (`application/pdf`). - Typed-text (`typed_text`) and
+patient-reported (`patient_reported`) entry options. - Canonical source
+type selector (`image`, `pdf`, `typed_text`, `patient_reported`). -
+Optional source label, prescriber label, and prescription date. -
+Extraction progress state. - Extracted medication review list. - Visible
+uncertainty (`uncertainty_reasons`) and missing-field indicators. -
+Confirm/correct action (`POST /medications/confirm`) recorded with audit
+provenance before entries are eligible for definitive rule evaluation.
 
 States: - No file selected - Uploading - Extraction in progress -
 Extraction complete - Unreadable or unsupported document - Needs
@@ -59,13 +81,19 @@ confirmation - Upload or extraction failure
 **Goal:** Show all medication entries together with provenance and
 status.
 
-Required elements: - Consolidated list of medication entries. -
-Brand/source wording and normalized ingredient, when verified. -
+Data hydration & actions: `GET /patients/{patient_id}/medications`,
+`GET /patients/{patient_id}/stacks`, `GET /stacks/{stack_id}`, and
+`POST /stacks`.
+
+Required elements: - Consolidated list of medication entries (including
+unconfirmed items marked `included_in_evaluation = false`). -
+Brand/source wording and normalized ingredient(s), including
+`ingredient_components` for combination products when verified. -
 Strength, dose, frequency, duration, and route as available. - Source
-document / provider label. - Entry status: active, discontinued,
-historical, leftover, OTC, or uncertain. - Confirmation status. -
+document / prescriber label. - Entry status: `active`, `discontinued`,
+`historical`, `leftover`, `otc`, or `uncertain`. - Confirmation status. -
 Filters by source and status. - Clear indication when normalization is
-unverified or ambiguous.
+`unverified` or `ambiguous`.
 
 Do not silently merge entries. Preserve each source entry even when
 multiple entries map to one ingredient.
@@ -75,17 +103,25 @@ multiple entries map to one ingredient.
 **Goal:** Present findings from deterministic, versioned rules applied
 to the complete eligible stack.
 
-Required elements: - Analysis timestamp and engine version. - Overall
-analysis status. - Finding categories: - Duplicate active ingredient -
-Cumulative exposure - Multi-agent medication concern - Timing conflict -
-Insufficient information - For each finding: contributing entries,
-source attribution, rule ID/version, inputs, units, time window,
-calculation (where applicable), evidence reference, limitations, and
-missing context. - Link to the evidence detail.
+Data hydration & actions: `POST /analyze`,
+`GET /patients/{patient_id}/analyses`, and `GET /analyses/{analysis_id}`.
 
-Allowed status language: - `Potential concern detected` -
-`No configured rule triggered` - `Insufficient information` -
-`Needs confirmation`
+Required elements: - Analysis timestamp, `engine_version`, and
+`rule_mode` (visibly labeling `synthetic_test_only` demo findings so
+they are never mistaken for clinical guidance). - Overall analysis
+status. - Finding categories: `duplicate_ingredient`,
+`cumulative_exposure`, `multi_agent`, `timing_conflict`,
+`missing_information`. - For each finding: contributing entries, source
+attribution, rule ID/version/origin (nullable `rule_id` for stack-level
+uncertainty findings), inputs, units, time window, calculation (where
+applicable), evidence reference, `context_requirements`,
+`rule_limitations`, and `missing_context`. - Link to Evidence Explorer.
+
+Allowed canonical status codes & labels: - `potential_concern`
+(`Potential concern detected`) - `no_configured_rule_triggered`
+(`No configured rule triggered`) - `insufficient_information`
+(`Insufficient information`) - `needs_confirmation`
+(`Needs confirmation`)
 
 Never label the whole stack "safe" based only on an absence of findings.
 
@@ -93,12 +129,17 @@ Never label the whole stack "safe" based only on an absence of findings.
 
 **Goal:** Make each finding explainable and auditable.
 
-Required elements: - Rule title, stable ID, and version. - Evidence
-source title and issuing organization. - Exact relevant section, page,
-or table. - Publication date and access date. - Inputs and calculation
-details. - Required patient/context conditions. - Evidence limitations
-and review status. - Clear distinction between source evidence and
-application interpretation.
+Data hydration: `GET /analyses/{analysis_id}` (for exact rule
+`context_requirements`, `rule_limitations`, and `calculation_details`)
+and `GET /evidence/{evidence_id}` (supports UUID or `source_code`).
+
+Required elements: - Rule title, stable ID, version, and `rule_origin`
+(`reviewed_clinical` vs. `synthetic_test_only`). - Evidence source
+title, `evidence_tier`, and issuing organization. - Exact relevant
+section, page, or table. - Publication date and access date. - Inputs
+and calculation details. - Required patient/context conditions. -
+Evidence limitations and `review_status`. - Clear distinction between
+source evidence and application interpretation.
 
 Do not fabricate citations or display unreviewed sources as validated
 clinical guidance.
@@ -107,11 +148,16 @@ clinical guidance.
 
 **Goal:** Provide a concise, structured review artifact.
 
-Required elements: - Synthetic patient/demo identifier. - Analysis date
-and engine version. - Medication entries with source and status. -
-Findings and supporting rule/evidence references. - Missing or uncertain
-information. - Explicit informational-only disclaimer. - Print/export
-action only if implemented and tested.
+Data hydration: `GET /patients/{patient_id}/analyses` and
+`GET /reports/{analysis_id}` (derived strictly from stored immutable
+`analysis_runs` snapshots).
+
+Required elements: - Synthetic patient/demo identifier. - Analysis date,
+`engine_version`, and `rule_mode`. - Medication entries with source and
+status. - Findings and supporting rule/evidence references. - Missing or
+uncertain information (`excluded_uncertain_items`, `missing_context`). -
+Explicit informational-only disclaimer. - Print/export action only if
+implemented and tested.
 
 The report must not recommend medication changes or replace clinician
 judgment.
@@ -145,6 +191,8 @@ judgment.
 
 ## Change log
 
-  Version   Change
-  --------- ---------------------------------------
-  0.1       Initial frontend screen specification
+| Version | Change |
+| --- | --- |
+| 0.1 | Initial frontend screen specification |
+| 0.2 | Aligned canonical `source_type`, `finding_status` codes, `rule_mode` / `evidence_tier` labeling, and confirmation audit flow |
+| 0.3 | Mapped every screen to `GET` hydration/list/detail endpoints for refresh and navigation resilience, plus `POST /sources/upload` and `ingredient_components` |

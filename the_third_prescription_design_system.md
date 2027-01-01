@@ -269,6 +269,8 @@ motion:
 
 ## Components
 
+> **Note:** Standalone `components/*.html` sticker sheet files are not included in this repository. Use the six exported Stitch screen prototypes (`dashboard/code.html`, `prescription_intake/code.html`, `medication_stack/code.html`, `compound_risk_analysis/code.html`, `evidence_explorer/code.html`, `clinician_review_report/code.html`) as the concrete HTML visual reference for these component patterns.
+
 Component implementations live as individual HTML sticker sheet files in
 `components/`. Each file contains the canonical, styled HTML components with
 `<!-- COMPONENT: name -->` comment markers. Read each file before use.
