@@ -13,6 +13,7 @@ from app.safety.engine import analyze_stack
 from app.safety.rule_registry import RuleRegistry
 from app.schemas.analysis import AnalysisRunRecord
 from app.schemas.common import PatientConsentStatus, RuleMode
+from app.schemas.patient import PatientContextUpdateRequest
 
 
 class AnalysisService:
@@ -36,7 +37,7 @@ class AnalysisService:
         self,
         stack_id: UUID,
         rule_mode: RuleMode = RuleMode.REVIEWED_CLINICAL_ONLY,
-        patient_context_override: dict[str, object] | None = None,
+        patient_context_override: PatientContextUpdateRequest | dict[str, object] | None = None,
         previous_analysis_id: UUID | None = None,
         trigger_source_id: UUID | None = None,
     ) -> AnalysisRunRecord:
@@ -90,8 +91,15 @@ class AnalysisService:
                 "pregnancy_status": stored_context.pregnancy_status,
                 **stored_context.context_attributes,
             }
-        if patient_context_override:
-            context_snapshot.update(patient_context_override)
+        if patient_context_override is not None:
+            if isinstance(patient_context_override, PatientContextUpdateRequest):
+                override_data = patient_context_override.model_dump(exclude_unset=True)
+                attrs = override_data.pop("context_attributes", None)
+                context_snapshot.update(override_data)
+                if isinstance(attrs, dict):
+                    context_snapshot.update(attrs)
+            else:
+                context_snapshot.update(patient_context_override)
 
         run = analyze_stack(
             stack=stack,

@@ -52,6 +52,16 @@ class Settings(BaseSettings):
     SUPABASE_URL: str | None = None
     SUPABASE_ANON_KEY: SecretStr | None = None
     SUPABASE_JWT_SECRET: SecretStr | None = None
+    SUPABASE_JWT_ISSUER: str | None = None
+    SUPABASE_JWT_AUDIENCE: str | None = "authenticated"
+
+    def resolved_jwt_issuer(self) -> str | None:
+        """Return configured JWT issuer or Supabase Auth v1 issuer derived from SUPABASE_URL."""
+        if self.SUPABASE_JWT_ISSUER and self.SUPABASE_JWT_ISSUER.strip():
+            return self.SUPABASE_JWT_ISSUER.strip()
+        if self.SUPABASE_URL and self.SUPABASE_URL.strip():
+            return f"{self.SUPABASE_URL.strip().rstrip('/')}/auth/v1"
+        return None
 
     @field_validator("API_V1_PREFIX")
     @classmethod

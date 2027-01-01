@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from uuid import UUID, uuid4
 
-from app.main import INFORMATIONAL_DISCLAIMER
 from app.safety.rule_registry import RuleRegistry
 from app.safety.rules import (
     cumulative_exposure,
@@ -19,7 +18,12 @@ from app.schemas.analysis import (
     RiskFindingRecord,
     SafetyRuleRecord,
 )
-from app.schemas.common import AnalysisStatus, FindingStatus, RuleMode
+from app.schemas.common import (
+    INFORMATIONAL_DISCLAIMER,
+    AnalysisStatus,
+    FindingStatus,
+    RuleMode,
+)
 from app.schemas.stack import MedicationStackRecord, StackEntrySnapshot
 
 RuleEvaluator = Callable[

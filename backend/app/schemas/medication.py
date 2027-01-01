@@ -1,13 +1,15 @@
-"""Medication, normalization, and confirmation audit schemas."""
+"""Medication, normalization, confirmation audit, and API schemas."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 from pydantic import Field
 
 from app.schemas.common import (
+    ConfirmedByRole,
     MedicationStatus,
     NormalizationStatus,
+    SourceType,
     StrictBaseModel,
 )
 
@@ -110,3 +112,56 @@ class NormalizationResult(StrictBaseModel):
     normalization_status: NormalizationStatus
     needs_confirmation: bool
     uncertainty_reasons: list[str] = Field(default_factory=list)
+
+
+class MedicationConfirmRequest(StrictBaseModel):
+    prescription_item_id: UUID
+    confirmed_fields: ConfirmedFieldsInput
+    confirmed_by_role: ConfirmedByRole
+    confirmation_notes: str | None = Field(default=None, max_length=500)
+
+
+class MedicationConfirmResponse(StrictBaseModel):
+    confirmation_event_id: UUID
+    prescription_item_id: UUID
+    status: str = "saved"
+    needs_confirmation: bool
+    normalization_status: NormalizationStatus
+    medication_id: UUID | None = None
+    confirmed_at: datetime
+
+
+class MedicationItemWithProvenance(StrictBaseModel):
+    prescription_item_id: UUID
+    source_id: UUID
+    source_type: SourceType
+    source_label: str
+    prescriber_label: str | None = None
+    prescription_date: date | None = None
+    source_text: str
+    brand_name: str | None = None
+    active_ingredient: str | None = None
+    active_ingredients: list[str] = Field(default_factory=list)
+    ingredient_components: list[IngredientComponent] = Field(default_factory=list)
+    medication_id: UUID | None = None
+    normalization_status: NormalizationStatus
+    normalization_source_id: str | None = None
+    strength_value: float | None = None
+    strength_unit: str | None = None
+    strength_text: str | None = None
+    dose_text: str | None = None
+    frequency_text: str | None = None
+    duration_text: str | None = None
+    route_text: str | None = None
+    timing_text: str | None = None
+    status: MedicationStatus
+    extraction_confidence: float | None = None
+    needs_confirmation: bool
+    uncertainty_reasons: list[str] = Field(default_factory=list)
+    confirmed_by_role: str | None = None
+    confirmed_at: datetime | None = None
+
+
+class PatientMedicationsResponse(StrictBaseModel):
+    patient_id: UUID
+    medications: list[MedicationItemWithProvenance]

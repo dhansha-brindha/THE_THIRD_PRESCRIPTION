@@ -1,7 +1,13 @@
 """In-memory repository for patients, structured contexts, and consent history."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
+from app.schemas.common import (
+    ClinicianConsentStatus,
+    ConsentAction,
+    PatientConsentStatus,
+)
 from app.schemas.patient import (
     ClinicianConsentEvent,
     PatientContextRecord,
@@ -33,6 +39,30 @@ class InMemoryPatientRepository:
             if p.owner_user_id == user_id
         ]
         return sorted(results, key=lambda p: p.created_at)
+
+    def list_accessible_patients(self, user_id: UUID) -> list[PatientRecord]:
+        """Return patients owned by or actively consented to user_id."""
+        now = datetime.now(UTC)
+        accessible: list[PatientRecord] = []
+        for patient in self._patients.values():
+            if patient.owner_user_id == user_id:
+                accessible.append(patient.model_copy(deep=True))
+                continue
+            if patient.consent_status == PatientConsentStatus.WITHDRAWN:
+                continue
+            chains: dict[UUID, ClinicianConsentEvent] = {}
+            for ev in self.list_consent_events(patient.id):
+                chains[ev.consent_chain_id] = ev
+            has_active_grant = any(
+                ev.grantee_user_id == user_id
+                and ev.event_action == ConsentAction.GRANT
+                and ev.status == ClinicianConsentStatus.GRANTED
+                and (ev.expires_at is None or ev.expires_at > now)
+                for ev in chains.values()
+            )
+            if has_active_grant:
+                accessible.append(patient.model_copy(deep=True))
+        return sorted(accessible, key=lambda p: p.created_at)
 
     def save_context(self, context: PatientContextRecord) -> PatientContextRecord:
         stored = context.model_copy(deep=True)

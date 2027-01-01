@@ -5,6 +5,12 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+INFORMATIONAL_DISCLAIMER = (
+    "Informational prototype only. Not a medical device or clinical decision system. "
+    "Does not diagnose, prescribe, recommend medication changes, or replace "
+    "qualified clinical judgment."
+)
+
 
 class StrictBaseModel(BaseModel):
     """Base schema rejecting unexpected fields across API and extraction contracts."""
@@ -69,6 +75,13 @@ class GranteeRole(StrEnum):
 class ConsentScope(StrEnum):
     READ_ONLY = "read_only"
     CONFIRM_AND_REVIEW = "confirm_and_review"
+
+
+class ConfirmedByRole(StrEnum):
+    PATIENT = "patient"
+    CAREGIVER = "caregiver"
+    CLINICIAN = "clinician"
+    DEMO_REVIEWER = "demo_reviewer"
 
 
 class RuleOrigin(StrEnum):

@@ -1,4 +1,4 @@
-"""Medication stack schemas preserving provenance and eligibility."""
+"""Medication stack domain and API schemas preserving provenance and eligibility."""
 
 from datetime import UTC, date, datetime
 from uuid import UUID
@@ -60,3 +60,40 @@ class MedicationStackRecord(StrictBaseModel):
     entries: list[StackEntrySnapshot] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class StackCreateRequest(StrictBaseModel):
+    patient_id: UUID
+    stack_label: str | None = Field(default=None, max_length=150)
+    previous_stack_id: UUID | None = None
+    trigger_source_id: UUID | None = None
+    prescription_item_ids: list[UUID] = Field(min_length=1)
+
+
+class StackCreateResponse(StrictBaseModel):
+    stack_id: UUID
+    patient_id: UUID
+    previous_stack_id: UUID | None = None
+    trigger_source_id: UUID | None = None
+    stack_label: str | None = None
+    included_items: int
+    excluded_uncertain_items: int
+    created_at: datetime
+
+
+class StackDetailResponse(StrictBaseModel):
+    stack_id: UUID
+    patient_id: UUID
+    previous_stack_id: UUID | None = None
+    trigger_source_id: UUID | None = None
+    stack_label: str | None = None
+    included_items: int
+    excluded_uncertain_items: int
+    entries: list[StackEntrySnapshot]
+    created_at: datetime
+    updated_at: datetime
+
+
+class StackListResponse(StrictBaseModel):
+    patient_id: UUID
+    stacks: list[StackCreateResponse]
