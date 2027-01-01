@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-wix-madefor), "Wix Madefor Display", system-ui, sans-serif;
+  --font-sans: var(--font-instrument-sans), "Instrument Sans", system-ui, sans-serif;
+  --font-mono: var(--font-spline-mono), "Spline Sans Mono", ui-monospace, monospace;
+
+  /* Core botanical & clinical palette */
+  --color-ivory-canvas: #F7F2E7;
+  --color-ivory-surface: #FFFDF8;
+  --color-ivory-low: #F2ECE0;
+  --color-ivory-container: #EAE2D2;
+  --color-forest: #1B4332;
+  --color-forest-hover: #143326;
+  --color-sage: #5A7A60;
+  --color-sage-soft: #E3ECE4;
+  --color-sage-border: #BED0C0;
+  --color-teal: #00696D;
+  --color-teal-soft: #DFEFEF;
+  --color-teal-ink: #004F52;
+  --color-blush: #C88D89;
+  --color-blush-soft: #F6E7E5;
+  --color-blush-ink: #6E3B39;
+
+  /* Authoritative clinical ink & warm neutral borders */
+  --color-ink: #0F2342;
+  --color-ink-secondary: #434E5E;
+  --color-ink-muted: #5F6B7A;
+  --color-border-warm: #D5CCB9;
+  --color-border-subtle: #E5DEC9;
+
+  /* Semantic clinical risk indicators (mode-agnostic, from design system) */
+  --color-risk-high: #BA1A1A;
+  --color-risk-high-container: #FFDAD6;
+  --color-on-risk-high-container: #93000A;
+  --color-risk-moderate: #9A4D00;
+  --color-risk-moderate-container: #FFE8CC;
+  --color-on-risk-moderate-container: #6B3400;
+  --color-risk-low: #00696D;
+  --color-risk-low-container: #E0F4F5;
+  --color-on-risk-low-container: #004F52;
+  --color-verified: #146C2E;
+  --color-verified-container: #E6F4EA;
+  --color-on-verified-container: #0D4E20;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+    background-color: var(--color-ivory-canvas);
+    color: var(--color-ink);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: transparent;
+    color: var(--color-ink);
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  p, li {
+    text-wrap: pretty;
+  }
+
+  :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2.5px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Layered translucent ivory panels allowing the botanical tapestry to remain visible */
+.ivory-panel {
+  background-color: rgba(255, 252, 245, 0.72);
+  backdrop-filter: blur(8px) saturate(1.06);
+  border: 1px solid rgba(205, 195, 174, 0.85);
+  box-shadow:
+    0 4px 18px rgba(27, 67, 50, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+.ivory-panel-elevated {
+  background-color: rgba(255, 252, 245, 0.80);
+  backdrop-filter: blur(10px) saturate(1.08);
+  border: 1px solid rgba(182, 200, 182, 0.9);
+  box-shadow:
+    0 12px 34px rgba(15, 35, 66, 0.07),
+    0 3px 10px rgba(27, 67, 50, 0.055),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.82);
+}
+
+.botanical-folio {
+  background: linear-gradient(
+    165deg,
+    rgba(255, 253, 248, 0.84) 0%,
+    rgba(249, 244, 232, 0.76) 100%
+  );
+  backdrop-filter: blur(12px) saturate(1.08);
+  border: 1px solid rgba(184, 201, 184, 0.95);
+  box-shadow:
+    0 20px 50px rgba(27, 67, 50, 0.09),
+    0 4px 14px rgba(15, 35, 66, 0.05),
+    inset 0 0 0 3px rgba(252, 248, 239, 0.8),
+    inset 0 0 0 4px rgba(90, 122, 96, 0.24);
+}
+
+/* Editorial embroidery-inspired stitched framing & separators */
+.stitch-border {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: rgba(90, 122, 96, 0.52);
+}
+
+.stitch-frame-inner {
+  box-shadow: inset 0 0 0 3px rgba(250, 246, 236, 0.85), inset 0 0 0 4px rgba(90, 122, 96, 0.22);
+}
+
+.stitch-divider {
+  height: 1px;
+  background-image: linear-gradient(
+    to right,
+    rgba(27, 67, 50, 0.36) 55%,
+    transparent 55%
+  );
+  background-size: 9px 1px;
+  background-repeat: repeat-x;
+}
+
+.tabular-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible visually hidden helper */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Responsive table wrapper */
+.table-scroll-region {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .ivory-panel, .ivory-panel-elevated {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-color: #cccccc !important;
+  }
+}
