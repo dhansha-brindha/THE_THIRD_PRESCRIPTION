@@ -1,0 +1,394 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prescription Intake — The Third Prescription</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'risk-high': '#BA1A1A',
+        'on-risk-high': '#FFFFFF',
+        'risk-high-container': '#FFDAD6',
+        'on-risk-high-container': '#93000A',
+        'risk-moderate': '#9A4D00',
+        'on-risk-moderate': '#FFFFFF',
+        'risk-moderate-container': '#FFE8CC',
+        'on-risk-moderate-container': '#6B3400',
+        'risk-low': '#00696D',
+        'on-risk-low': '#FFFFFF',
+        'risk-low-container': '#E0F4F5',
+        'on-risk-low-container': '#004F52',
+        'verified': '#146C2E',
+        'on-verified': '#FFFFFF',
+        'verified-container': '#E6F4EA',
+        'on-verified-container': '#0D4E20',
+        'light-primary': '#0F2342',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D7E3FF',
+        'light-on-primary-container': '#061B3A',
+        'light-secondary': '#00696D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E0F4F5',
+        'light-on-secondary-container': '#004F52',
+        'light-tertiary': '#4D5F81',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#ECF0FF',
+        'light-on-tertiary-container': '#1E3050',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F8FA',
+        'light-on-background': '#0F2342',
+        'light-surface': '#F7F8FA',
+        'light-surface-dim': '#E4E2E5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F7',
+        'light-surface-container': '#ECEFF3',
+        'light-surface-container-high': '#E4E8EE',
+        'light-surface-container-highest': '#DCE1E8',
+        'light-on-surface': '#0F2342',
+        'light-surface-variant': '#E1E5EC',
+        'light-on-surface-variant': '#444B59',
+        'light-outline': '#747B89',
+        'light-outline-variant': '#D0D5DF',
+        'light-inverse-surface': '#1E3050',
+        'light-inverse-on-surface': '#F2F4F7',
+        'light-inverse-primary': '#B4C7EE',
+        'dark-primary': '#B4C7EE',
+        'dark-on-primary': '#1E3050',
+        'dark-primary-container': '#0F2342',
+        'dark-on-primary-container': '#D7E3FF',
+        'dark-secondary': '#81D4D8',
+        'dark-on-secondary': '#003739',
+        'dark-secondary-container': '#004F52',
+        'dark-on-secondary-container': '#9DF0F4',
+        'dark-tertiary': '#99ACD2',
+        'dark-on-tertiary': '#061B3A',
+        'dark-tertiary-container': '#354768',
+        'dark-on-tertiary-container': '#D7E3FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0D131F',
+        'dark-on-background': '#E4E8EE',
+        'dark-surface': '#0D131F',
+        'dark-surface-dim': '#0D131F',
+        'dark-surface-bright': '#263145',
+        'dark-surface-container-lowest': '#090E17',
+        'dark-surface-container-low': '#131B2B',
+        'dark-surface-container': '#182235',
+        'dark-surface-container-high': '#202C42',
+        'dark-surface-container-highest': '#293750',
+        'dark-on-surface': '#E4E8EE',
+        'dark-surface-variant': '#333D52',
+        'dark-on-surface-variant': '#C5C9D4',
+        'dark-outline': '#8E95A5',
+        'dark-outline-variant': '#333D52',
+        'dark-inverse-surface': '#E4E8EE',
+        'dark-inverse-on-surface': '#0F2342',
+        'dark-inverse-primary': '#4D5F81',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Wix Madefor Display"', 'sans-serif'],
+        'headline': ['"Wix Madefor Display"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'timeline-transition': '220ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'timeline-transition': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'timeline-transition': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Sidebar -->
+    <aside class="w-full lg:w-64 shrink-0 bg-light-surface-container-lowest border-b lg:border-b-0 lg:border-r border-light-outline-variant flex flex-col justify-between p-gutter-lg gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg">
+        <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-secondary rounded">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true" class="shrink-0">
+            <rect x="2" y="4" width="12" height="24" rx="6" fill="#0F2342"></rect>
+            <rect x="10" y="7" width="12" height="21" rx="6" fill="#4D5F81" fill-opacity="0.85"></rect>
+            <rect x="18" y="4" width="12" height="24" rx="6" fill="#00696D"></rect>
+          </svg>
+          <div>
+            <div class="font-headline text-title-sm text-light-primary leading-tight">THE THIRD PRESCRIPTION</div>
+            <div class="font-body text-body-sm text-light-on-surface-variant">Medication Risk Intelligence</div>
+          </div>
+        </a>
+
+        <nav aria-label="Primary" class="flex flex-row lg:flex-col gap-gutter-xs overflow-x-auto">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg whitespace-nowrap transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dashboard</span>
+            <span>Dashboard</span>
+          </a>
+          <a href="../prescription-intake/PrescriptionIntake.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg whitespace-nowrap">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">upload_file</span>
+            <span>Prescription intake</span>
+          </a>
+          <a href="../medication-stack/MedicationStack.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg whitespace-nowrap transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">layers</span>
+            <span>Medication stack</span>
+          </a>
+          <a href="../compound-risk-analysis/CompoundRiskAnalysis.html" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg whitespace-nowrap transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span>
+              <span>Compound risk</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-6 h-6 px-gutter-xs rounded-full bg-risk-high text-on-risk-high font-mono text-mono-sm tabular-nums">3</span>
+          </a>
+          <a href="../evidence-explorer/EvidenceExplorer.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg whitespace-nowrap transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">science</span>
+            <span>Evidence explorer</span>
+          </a>
+          <a href="../clinician-review-report/ClinicianReviewReport.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg whitespace-nowrap transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">assignment</span>
+            <span>Clinician report</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="hidden lg:flex flex-col gap-gutter-xs p-gutter-md rounded-md bg-risk-low-container text-on-risk-low-container border border-light-outline-variant">
+        <div class="flex items-center gap-gutter-xs font-label text-label-md">
+          <span class="material-symbols-outlined text-title-sm" aria-hidden="true">clinical_notes</span>
+          <span>Informational Only</span>
+        </div>
+        <p class="font-body text-body-sm">
+          Detects cumulative exposure and overlap for clinician review. Not a prescribing or dose-adjustment tool.
+        </p>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-md lg:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <span class="font-title text-title-sm text-light-on-surface">Case #TTP-4082 · Margaret Chen</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">Updated Dec 31, 2026 · 08:24 UTC</span>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-risk-low-container text-on-risk-low-container font-label text-label-sm">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">info</span>
+            <span data-design-text-token="label-sm">Informational only</span>
+          </span>
+          <a href="../prescription-intake/PrescriptionIntake.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-inverse-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_circle</span>
+            <span data-design-text-token="label-lg">Add prescription</span>
+          </a>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md lg:p-gutter-xl max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-xl">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+          <div>
+            <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-light-primary">Prescription &amp; Bottle Intake</h1>
+            <p class="font-body text-body-lg text-light-on-surface-variant mt-gutter-xs max-w-prose">
+              Upload discharge PDFs, pharmacy bottle photos, or paste medication text. Attribute each item to its prescriber, OTC purchase, or leftover supply.
+            </p>
+          </div>
+          <!-- Interactive State Preview Switcher -->
+          <div class="inline-flex p-gutter-xs rounded bg-light-surface-container border border-light-outline-variant self-start" role="tablist" aria-label="Extraction state preview">
+            <button type="button" onclick="setIntakeState(&#39;uncertain&#39;)" id="tab-uncertain" class="px-gutter-sm py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-md">Uncertain extraction</button>
+            <button type="button" onclick="setIntakeState(&#39;loading&#39;)" id="tab-loading" class="px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant font-label text-label-md">Loading</button>
+            <button type="button" onclick="setIntakeState(&#39;empty&#39;)" id="tab-empty" class="px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant font-label text-label-md">Empty queue</button>
+          </div>
+        </div>
+
+        <!-- Intake Grid: Upload + Text Attribution -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <!-- Left 7 cols: Drag-and-drop & Text Input -->
+          <section class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+            <div>
+              <h2 class="font-headline text-headline-md text-light-primary">1. Upload Document or Bottle Photo</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs">Supports PDF discharge summaries, pharmacy leaflets, and JPG/PNG bottle labels.</p>
+            </div>
+
+            <div class="border-2 border-dashed border-light-outline-variant rounded-md p-gutter-xl bg-light-surface-container-low flex flex-col items-center text-center gap-gutter-sm hover:border-light-secondary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-display-lg text-light-secondary" aria-hidden="true">cloud_upload</span>
+              <div class="font-title text-title-md text-light-primary">Drag and drop prescription PDF or bottle photo</div>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Maximum file size 15 MB · Automatically stripped of payment data</p>
+              <button type="button" onclick="setIntakeState(&#39;loading&#39;)" class="mt-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container">
+                Browse local files
+              </button>
+            </div>
+
+            <div class="border-t border-light-outline-variant pt-gutter-lg flex flex-col gap-gutter-md">
+              <h2 class="font-headline text-headline-md text-light-primary">2. Or Enter Medication &amp; Source Attribution</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="source-type" class="font-label text-label-md text-light-primary">Source category</label>
+                  <select id="source-type" class="rounded border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-body text-body-md focus:border-light-secondary focus:ring-light-secondary">
+                    <option>New Prescription (Urgent Care / Specialist)</option>
+                    <option>Primary Care Prescription</option>
+                    <option>Over-the-Counter (OTC) Purchase</option>
+                    <option>Leftover / Home Medicine Cabinet</option>
+                  </select>
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="prescriber-name" class="font-label text-label-md text-light-primary">Prescriber or store</label>
+                  <input id="prescriber-name" type="text" value="CityMD Urgent Care — Dr. Priya Nair" class="rounded border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-body text-body-md focus:border-light-secondary focus:ring-light-secondary">
+                </div>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="med-text" class="font-label text-label-md text-light-primary">Paste label text or instructions</label>
+                <textarea id="med-text" rows="3" class="rounded border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-mono text-mono-md focus:border-light-secondary focus:ring-light-secondary">Tramadol HCl / Acetaminophen 37.5 mg - 325 mg. Take 2 tablets by mouth every 6 hours as needed for pain.</textarea>
+              </div>
+              <div class="flex items-center justify-end gap-gutter-sm">
+                <button type="button" onclick="setIntakeState(&#39;loading&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-inverse-surface">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">document_scanner</span>
+                  <span>Extract &amp; normalize</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right 5 cols: Extraction Queue (Uncertain / Loading / Empty states) -->
+          <section class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between border-b border-light-outline-variant pb-gutter-sm">
+              <h2 class="font-headline text-headline-md text-light-primary">Extraction Verification Queue</h2>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant">OCR + RxNorm</span>
+            </div>
+
+            <!-- State A: Uncertain Extraction -->
+            <div id="state-uncertain" class="flex flex-col gap-gutter-md">
+              <div role="alert" class="p-gutter-md rounded bg-risk-moderate-container text-on-risk-moderate-container flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">help_outline</span>
+                <div class="flex flex-col gap-gutter-xs">
+                  <span class="font-title text-title-sm">Uncertain extraction · 68% confidence</span>
+                  <span class="font-body text-body-sm">Smudged ink detected on leftover bottle photo (`ibuprofen_2024.jpg`). Confirm frequency before clinician report export.</span>
+                </div>
+              </div>
+
+              <div class="p-gutter-md rounded border border-light-outline-variant bg-light-surface-container-low flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between">
+                  <span class="font-title text-title-sm text-light-primary">Ibuprofen 600 mg Tablet</span>
+                  <span class="font-mono text-mono-sm text-risk-moderate">Leftover (2024)</span>
+                </div>
+                <div class="font-mono text-mono-sm text-light-on-surface-variant bg-light-surface-container-lowest p-gutter-sm rounded border border-light-outline-variant">
+                  Raw OCR: &#34;Take 1 tab q[8?]h [prn?] pain&#34;
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <label class="font-label text-label-sm text-light-primary">Select actual usage frequency:</label>
+                  <select class="rounded border-light-outline-variant bg-light-surface-container-lowest font-body text-body-sm">
+                    <option>Every 8 hours (up to 1,800 mg/day)</option>
+                    <option>Once daily as needed (600 mg/day)</option>
+                    <option>Not currently taking (exclude from active load)</option>
+                  </select>
+                </div>
+                <div class="flex justify-end gap-gutter-sm pt-gutter-xs">
+                  <button type="button" onclick="setIntakeState(&#39;empty&#39;)" class="px-gutter-md py-gutter-xs rounded bg-light-secondary text-light-on-secondary font-label text-label-md">Confirm extraction</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- State B: Loading -->
+            <div id="state-loading" hidden class="flex flex-col items-center justify-center text-center py-gutter-xl gap-gutter-md">
+              <div class="w-10 h-10 rounded-full border-4 border-light-secondary-container border-t-light-secondary animate-spin" aria-hidden="true"></div>
+              <div class="font-title text-title-md text-light-primary">Extracting active ingredients...</div>
+              <p class="font-body text-body-sm text-light-on-surface-variant max-w-xs">
+                Normalizing brand names to RxNorm ingredients and checking cumulative thresholds across 5 sources.
+              </p>
+              <div class="w-full flex flex-col gap-gutter-sm mt-gutter-sm">
+                <div class="h-4 rounded bg-light-surface-container animate-pulse w-full"></div>
+                <div class="h-4 rounded bg-light-surface-container animate-pulse w-4/5"></div>
+                <div class="h-4 rounded bg-light-surface-container animate-pulse w-3/5"></div>
+              </div>
+            </div>
+
+            <!-- State C: Empty Queue -->
+            <div id="state-empty" hidden class="flex flex-col items-center justify-center text-center py-gutter-xl gap-gutter-sm">
+              <span class="material-symbols-outlined text-display-lg text-verified" aria-hidden="true">task_alt</span>
+              <div class="font-title text-title-md text-light-primary">All intake items verified</div>
+              <p class="font-body text-body-sm text-light-on-surface-variant max-w-xs">
+                No pending or low-confidence extractions remain. Upload another prescription or proceed to the normalized medication stack.
+              </p>
+              <a href="../medication-stack/MedicationStack.html" class="mt-gutter-sm px-gutter-md py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-md">
+                Open medication stack
+              </a>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function setIntakeState(state) {
+      const states = ['uncertain', 'loading', 'empty'];
+      states.forEach(s => {
+        document.getElementById('state-' + s).hidden = (s !== state);
+        const tab = document.getElementById('tab-' + s);
+        tab.className = (s === state)
+          ? 'px-gutter-sm py-gutter-xs rounded bg-light-primary text-light-on-primary font-label text-label-md'
+          : 'px-gutter-sm py-gutter-xs rounded text-light-on-surface-variant font-label text-label-md';
+      });
+    }
+  </script>
+
+
+</body></html>
