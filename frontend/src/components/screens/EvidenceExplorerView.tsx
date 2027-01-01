@@ -24,6 +24,7 @@ import {
   OFFLINE_PREVIEW_ANALYSIS_DETAILS,
   OFFLINE_PREVIEW_EVIDENCE,
 } from "@/lib/demo/syntheticPreview";
+import { resolveOfflineEvidence } from "@/lib/clinical/p0Helpers";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -131,9 +132,7 @@ export function EvidenceExplorerView() {
   );
 
   const evidence = offlinePreview
-    ? OFFLINE_PREVIEW_EVIDENCE[effectiveEvidenceId] ??
-      Object.values(OFFLINE_PREVIEW_EVIDENCE)[0] ??
-      null
+    ? resolveOfflineEvidence(OFFLINE_PREVIEW_EVIDENCE, effectiveEvidenceId)
     : (evidenceQuery.data ?? null);
 
   const matchingFinding = useMemo(() => {
@@ -189,7 +188,13 @@ export function EvidenceExplorerView() {
                   Registered Evidence References
                 </Label>
                 <Select
-                  value={effectiveEvidenceId}
+                  value={
+                    REGISTERED_SYNTHETIC_CODES.some(
+                      (item) => item.code === effectiveEvidenceId
+                    )
+                      ? effectiveEvidenceId
+                      : ""
+                  }
                   onValueChange={(val) => {
                     setLookupError(null);
                     setSelectedEvidenceId(val);
@@ -253,8 +258,26 @@ export function EvidenceExplorerView() {
             />
           ) : !evidence ? (
         <EmptyState
-          title="Select an evidence reference"
-          description="Choose a registered evidence code above or click Inspect Evidence from any finding in Compound Risk Analysis."
+          title={`Evidence reference "${effectiveEvidenceId}" was not found`}
+          description={
+            offlinePreview
+              ? "No matching evidence fixture exists in the offline preview dataset for this code or UUID. Select one of the registered synthetic references (SYNTH-EVD-001 through SYNTH-EVD-004)."
+              : "Choose a registered evidence code above or click Inspect Evidence from any finding in Compound Risk Analysis."
+          }
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLookupError(null);
+                setSelectedEvidenceId("SYNTH-EVD-001");
+                setLookupDraft("SYNTH-EVD-001");
+              }}
+            >
+              View SYNTH-EVD-001
+            </Button>
+          }
         />
       ) : (
         <div className="grid gap-6 xl:grid-cols-12 items-start">

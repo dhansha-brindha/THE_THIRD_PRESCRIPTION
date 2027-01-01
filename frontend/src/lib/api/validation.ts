@@ -79,6 +79,21 @@ export function validateUploadFile(
   return null;
 }
 
+export const ingredientComponentSchema = z.object({
+  active_ingredient: z
+    .string()
+    .trim()
+    .min(1, "Each ingredient component requires an active ingredient code."),
+  strength_value: z
+    .number()
+    .finite("Component strength must be a valid number.")
+    .positive("Component strength must be greater than 0."),
+  strength_unit: z
+    .string()
+    .trim()
+    .min(1, "Each ingredient component requires a strength unit (e.g., mg)."),
+});
+
 export const confirmationSchema = z.object({
   brand_name: z.string().trim().optional().or(z.literal("")),
   active_ingredient: z.string().trim().optional().or(z.literal("")),
@@ -90,6 +105,10 @@ export const confirmationSchema = z.object({
       "Strength value must be a positive number."
     ),
   strength_unit: z.string().trim().optional().or(z.literal("")),
+  ingredient_components: z
+    .array(ingredientComponentSchema)
+    .optional()
+    .nullable(),
   dose_text: z.string().trim().optional().or(z.literal("")),
   frequency_text: z.string().trim().optional().or(z.literal("")),
   duration_text: z.string().trim().optional().or(z.literal("")),

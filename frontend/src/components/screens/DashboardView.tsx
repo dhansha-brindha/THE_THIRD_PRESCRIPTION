@@ -33,6 +33,7 @@ import {
   usePatientStacksQuery,
 } from "@/lib/api/hooks";
 import { formatApiError } from "@/lib/api/client";
+import { resolveDashboardComparison } from "@/lib/clinical/p0Helpers";
 import { seedLiveSyntheticDemoWorkflow } from "@/lib/demo/demoWorkflowRunner";
 import {
   OFFLINE_PREVIEW_ANALYSES,
@@ -85,6 +86,9 @@ export function DashboardView() {
   const [timelineView, setTimelineView] = useState<"baseline" | "latest">(
     "latest"
   );
+  const [selectedBaselineId, setSelectedBaselineId] = useState<string | null>(
+    null
+  );
   const [seeding, setSeeding] = useState(false);
   const [seedError, setSeedError] = useState<string | null>(null);
 
@@ -128,16 +132,22 @@ export function DashboardView() {
   const stacks = offlinePreview
     ? OFFLINE_PREVIEW_STACKS.stacks
     : (stacksQuery.data?.stacks ?? []);
-  const analyses = offlinePreview
-    ? OFFLINE_PREVIEW_ANALYSES.analyses
-    : (analysesQuery.data?.analyses ?? []);
+  const analyses = useMemo(
+    () =>
+      offlinePreview
+        ? OFFLINE_PREVIEW_ANALYSES.analyses
+        : (analysesQuery.data?.analyses ?? []),
+    [offlinePreview, analysesQuery.data?.analyses]
+  );
 
-  const latestAnalysisSummary = analyses.at(-1) ?? null;
-  const baselineAnalysisSummary =
-    analyses.find(
-      (a) => a.analysis_id === latestAnalysisSummary?.previous_analysis_id
-    ) ??
-    (analyses.length > 1 ? analyses[0] : null);
+  const {
+    latest: latestAnalysisSummary,
+    baseline: baselineAnalysisSummary,
+    priorRuns,
+  } = useMemo(
+    () => resolveDashboardComparison(analyses, selectedBaselineId),
+    [analyses, selectedBaselineId]
+  );
 
   const activeAnalysisId =
     timelineView === "baseline" && baselineAnalysisSummary
@@ -707,35 +717,63 @@ export function DashboardView() {
             </div>
 
             {baselineAnalysisSummary && latestAnalysisSummary && (
-              <div
-                role="group"
-                aria-label="Toggle stack comparison snapshot"
-                className="inline-flex rounded-xl border border-[#BED0C0] bg-[#EFE9DA] p-1 self-start shadow-2xs"
-              >
-                <button
-                  type="button"
-                  onClick={() => setTimelineView("baseline")}
-                  aria-pressed={timelineView === "baseline"}
-                  className={`min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    timelineView === "baseline"
-                      ? "bg-[#0F2342] text-white shadow-xs"
-                      : "text-[#434E5E] hover:text-[#0F2342]"
-                  }`}
+              <div className="flex flex-wrap items-center gap-2 self-start">
+                <div
+                  role="group"
+                  aria-label="Toggle stack comparison snapshot"
+                  className="inline-flex rounded-xl border border-[#BED0C0] bg-[#EFE9DA] p-1 shadow-2xs"
                 >
-                  Before New Source (Baseline)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTimelineView("latest")}
-                  aria-pressed={timelineView === "latest"}
-                  className={`min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    timelineView === "latest"
-                      ? "bg-[#1B4332] text-white shadow-xs"
-                      : "text-[#434E5E] hover:text-[#0F2342]"
-                  }`}
-                >
-                  With Full Stack Evaluated
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setTimelineView("baseline")}
+                    aria-pressed={timelineView === "baseline"}
+                    className={`min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      timelineView === "baseline"
+                        ? "bg-[#0F2342] text-white shadow-xs"
+                        : "text-[#434E5E] hover:text-[#0F2342]"
+                    }`}
+                  >
+                    {(() => {
+                      const idx = priorRuns.findIndex(
+                        (r) => r.analysis_id === baselineAnalysisSummary.analysis_id
+                      );
+                      return idx > 0
+                        ? `Earlier Run (#${idx + 1})`
+                        : "Original Baseline (Run #1)";
+                    })()}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTimelineView("latest")}
+                    aria-pressed={timelineView === "latest"}
+                    className={`min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      timelineView === "latest"
+                        ? "bg-[#1B4332] text-white shadow-xs"
+                        : "text-[#434E5E] hover:text-[#0F2342]"
+                    }`}
+                  >
+                    Latest Stack (Run #{analyses.length})
+                  </button>
+                </div>
+
+                {priorRuns.length > 1 && timelineView === "baseline" && (
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#434E5E]">
+                    <span>Compare:</span>
+                    <select
+                      aria-label="Select earlier baseline analysis run"
+                      value={baselineAnalysisSummary.analysis_id}
+                      onChange={(e) => setSelectedBaselineId(e.target.value)}
+                      className="min-h-10 rounded-lg border border-[#BED0C0] bg-[#FFFDF8] px-2.5 py-1 text-xs font-semibold text-[#0F2342]"
+                    >
+                      {priorRuns.map((run, idx) => (
+                        <option key={run.analysis_id} value={run.analysis_id}>
+                          Run #{idx + 1} · {run.potential_concern_count}{" "}
+                          concerns
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
             )}
           </div>

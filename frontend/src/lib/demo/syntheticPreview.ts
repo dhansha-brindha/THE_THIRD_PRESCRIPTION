@@ -36,6 +36,8 @@ const ANALYSIS_ABC_ID = "7b2a9d10-0000-4000-8000-000000000402";
 
 const EVD_1_ID = "7b2a9d10-0000-4000-8000-000000000501";
 const EVD_2_ID = "7b2a9d10-0000-4000-8000-000000000502";
+const EVD_3_ID = "7b2a9d10-0000-4000-8000-000000000503";
+const EVD_4_ID = "7b2a9d10-0000-4000-8000-000000000504";
 
 const DISCLAIMER =
   "Informational prototype only. Not a medical device or clinical decision system. Does not diagnose, prescribe, recommend medication changes, or replace qualified clinical judgment.";
@@ -799,6 +801,70 @@ export const OFFLINE_PREVIEW_EVIDENCE: Record<string, EvidenceDetailResponse> = 
         limitations:
           "Uses fictional placeholder threshold (1200 mg / 24h for SYNTH-ING-001); synthetic test only.",
         supporting_section: "Section 2 (Placeholder daily ceiling arithmetic)",
+      },
+    ],
+  },
+  "SYNTH-EVD-003": {
+    evidence_id: EVD_3_ID,
+    source_code: "SYNTH-EVD-003",
+    evidence_tier: "synthetic_test_only",
+    title: "Synthetic Multi-Agent Context Test Reference",
+    organization: "Synthetic Test Fixture",
+    url_or_identifier: "FIXTURE-MA-001",
+    publication_date: "2027-01-01",
+    accessed_at: "2027-01-01T08:00:00Z",
+    relevant_section: "Section 3 (Context-prerequisite demonstration)",
+    limitations:
+      "Fictional context-dependent fixture requiring renal_status; not clinical guidance.",
+    review_status: "synthetic_fixture",
+    is_synthetic_demo_only: true,
+    linked_rules: [
+      {
+        rule_id: "7b2a9d10-0000-4000-8000-000000000803",
+        rule_code: "SYNTH-MA-001",
+        version: "1.0.0",
+        title: "Synthetic Multi-Agent Context-Dependent Check (Test-Only)",
+        category: "multi_agent",
+        rule_origin: "synthetic_test_only",
+        context_requirements: [
+          "verified_normalization",
+          "patient_context.renal_status",
+        ],
+        limitations:
+          "Synthetic test-only rule requiring explicit renal_status context.",
+        supporting_section: "Section 3 (Context-prerequisite demonstration)",
+      },
+    ],
+  },
+  "SYNTH-EVD-004": {
+    evidence_id: EVD_4_ID,
+    source_code: "SYNTH-EVD-004",
+    evidence_tier: "synthetic_test_only",
+    title: "Synthetic Timing Conflict Test Reference",
+    organization: "Synthetic Test Fixture",
+    url_or_identifier: "FIXTURE-TIME-001",
+    publication_date: "2027-01-01",
+    accessed_at: "2027-01-01T08:00:00Z",
+    relevant_section: "Section 4 (Schedule conflict demonstration)",
+    limitations:
+      "Fictional schedule fixture; never guesses ambiguous timing; not clinical guidance.",
+    review_status: "synthetic_fixture",
+    is_synthetic_demo_only: true,
+    linked_rules: [
+      {
+        rule_id: "7b2a9d10-0000-4000-8000-000000000804",
+        rule_code: "SYNTH-TIME-001",
+        version: "1.0.0",
+        title: "Synthetic Administration Timing Conflict Check (Test-Only)",
+        category: "timing_conflict",
+        rule_origin: "synthetic_test_only",
+        context_requirements: [
+          "verified_normalization",
+          "explicit_timing_schedule",
+        ],
+        limitations:
+          "Synthetic test-only rule; refuses to guess ambiguous timing text.",
+        supporting_section: "Section 4 (Schedule conflict demonstration)",
       },
     ],
   },

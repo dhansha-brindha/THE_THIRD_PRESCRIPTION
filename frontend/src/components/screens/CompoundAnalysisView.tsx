@@ -33,6 +33,7 @@ import {
 } from "@/lib/api/hooks";
 import { formatApiError } from "@/lib/api/client";
 import type { RuleMode, StackEntrySnapshot } from "@/lib/api/types";
+import { buildPreservedPatientContextPayload } from "@/lib/clinical/p0Helpers";
 import { patientContextSchema } from "@/lib/api/validation";
 import {
   OFFLINE_PREVIEW_ANALYSES,
@@ -165,6 +166,10 @@ export function CompoundAnalysisView() {
     pid: string | null;
     val: string;
   } | null>(null);
+  const [pregnancyDraft, setPregnancyDraft] = useState<{
+    pid: string | null;
+    val: string;
+  } | null>(null);
   const [ruleModeDraft, setRuleModeDraft] = useState<{
     pid: string | null;
     val: RuleMode;
@@ -185,6 +190,10 @@ export function CompoundAnalysisView() {
   const hepaticStatus =
     (hepaticDraft?.pid === patientId ? hepaticDraft.val : null) ??
     patientContext?.hepatic_status ??
+    "";
+  const pregnancyStatus =
+    (pregnancyDraft?.pid === patientId ? pregnancyDraft.val : null) ??
+    patientContext?.pregnancy_status ??
     "";
   const ruleMode: RuleMode =
     (ruleModeDraft?.pid === patientId ? ruleModeDraft.val : null) ??
@@ -288,6 +297,7 @@ export function CompoundAnalysisView() {
       age_years: ageYears,
       renal_status: renalStatus,
       hepatic_status: hepaticStatus,
+      pregnancy_status: pregnancyStatus,
     });
     if (!parsed.success) {
       setContextError(
@@ -305,11 +315,12 @@ export function CompoundAnalysisView() {
     }
 
     try {
-      const ctxPayload = {
-        age_years: parsed.data.age_years ? Number(parsed.data.age_years) : null,
-        renal_status: parsed.data.renal_status || null,
-        hepatic_status: parsed.data.hepatic_status || null,
-      };
+      const ctxPayload = buildPreservedPatientContextPayload(patientContext, {
+        age_years: parsed.data.age_years,
+        renal_status: parsed.data.renal_status,
+        hepatic_status: parsed.data.hepatic_status,
+        pregnancy_status: parsed.data.pregnancy_status,
+      });
       await updateContextMutation.mutateAsync(ctxPayload);
       const nextRun = await runAnalysisMutation.mutateAsync({
         stack_id: latestStackId,
@@ -651,6 +662,35 @@ export function CompoundAnalysisView() {
                           </SelectItem>
                           <SelectItem value="normal">Normal</SelectItem>
                           <SelectItem value="impaired">Impaired</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label htmlFor="ctx-pregnancy">
+                        Pregnancy Status (Optional)
+                      </Label>
+                      <Select
+                        value={pregnancyStatus || "unspecified"}
+                        onValueChange={(v) =>
+                          setPregnancyDraft({
+                            pid: patientId,
+                            val: v === "unspecified" ? "" : v,
+                          })
+                        }
+                      >
+                        <SelectTrigger id="ctx-pregnancy">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="unspecified">
+                            Not provided
+                          </SelectItem>
+                          <SelectItem value="not_pregnant">
+                            Not pregnant
+                          </SelectItem>
+                          <SelectItem value="pregnant">Pregnant</SelectItem>
+                          <SelectItem value="unknown">Unknown</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

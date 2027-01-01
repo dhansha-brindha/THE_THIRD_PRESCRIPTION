@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -11,8 +11,10 @@ import {
   FileUp,
   Layers,
   Loader2,
+  Plus,
   RefreshCw,
   Sparkles,
+  Trash2,
   UploadCloud,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -21,16 +23,23 @@ import {
   useConfirmMedicationMutation,
   useCreateTextSourceMutation,
   useExtractSourceMutation,
+  usePatientMedicationsQuery,
   usePatientSourcesQuery,
   useSourceDetailQuery,
   useUploadSourceMutation,
 } from "@/lib/api/hooks";
-import { formatApiError } from "@/lib/api/client";
+import { ApiClientError, formatApiError } from "@/lib/api/client";
 import type {
   ConfirmedByRole,
   ExtractedMedicationResponseItem,
+  IngredientComponent,
+  MedicationItemWithProvenance,
   MedicationStatus,
 } from "@/lib/api/types";
+import {
+  buildConfirmedFieldsPayload,
+  SYNTH_COMBO_DUAL_COMPONENTS,
+} from "@/lib/clinical/p0Helpers";
 import {
   confirmationSchema,
   fileUploadMetadataSchema,
@@ -38,6 +47,7 @@ import {
   validateUploadFile,
 } from "@/lib/api/validation";
 import {
+  OFFLINE_PREVIEW_MEDICATIONS,
   OFFLINE_PREVIEW_SOURCES,
   OFFLINE_PREVIEW_SOURCE_DETAILS,
 } from "@/lib/demo/syntheticPreview";
@@ -75,44 +85,105 @@ import {
 } from "@/components/clinical/StateFeedback";
 import { formatConfidence, formatUtcTimestamp } from "@/lib/utils";
 
-function MedicationReviewItemCard({
+interface ComponentDraft {
+  active_ingredient: string;
+  strength_value: string;
+  strength_unit: string;
+}
+
+function MedicationConfirmForm({
   item,
+  provenanceItem,
   token,
   patientId,
   offlinePreview,
+  onConfirmed,
 }: {
   item: ExtractedMedicationResponseItem;
+  provenanceItem?: MedicationItemWithProvenance;
   token: string | null;
   patientId: string;
   offlinePreview: boolean;
+  onConfirmed: (notice: string, needsConfirmation: boolean) => void;
 }) {
   const confirmMutation = useConfirmMedicationMutation(token, patientId);
 
-  const [editing, setEditing] = useState(item.needs_confirmation);
-  const [brandName, setBrandName] = useState(item.brand_name ?? "");
+  const initialBrand = provenanceItem?.brand_name ?? item.brand_name ?? "";
+  const initialComponents = provenanceItem?.ingredient_components ?? [];
+  const isInitialCombo =
+    initialComponents.length > 0 ||
+    initialBrand.trim().toLowerCase().includes("synthcombo");
+
+  const [brandName, setBrandName] = useState(initialBrand);
   const [activeIngredient, setActiveIngredient] = useState(
-    item.active_ingredient ?? ""
+    provenanceItem?.active_ingredient ?? item.active_ingredient ?? ""
   );
-  const [strengthValue, setStrengthValue] = useState(
-    item.strength?.value ? String(item.strength.value) : ""
+  const [strengthValue, setStrengthValue] = useState(() => {
+    const val = provenanceItem?.strength_value ?? item.strength?.value;
+    return val !== null && val !== undefined ? String(val) : "";
+  });
+  const [strengthUnit, setStrengthUnit] = useState(
+    provenanceItem?.strength_unit ?? item.strength?.unit ?? "mg"
   );
-  const [strengthUnit, setStrengthUnit] = useState(item.strength?.unit ?? "mg");
-  const [doseText, setDoseText] = useState(item.dose_text ?? "");
-  const [frequencyText, setFrequencyText] = useState(item.frequency_text ?? "");
-  const [timingText, setTimingText] = useState("");
-  const [durationText, setDurationText] = useState(item.duration_text ?? "");
-  const [routeText, setRouteText] = useState(item.route ?? "oral");
-  const [status, setStatus] = useState<MedicationStatus>(item.status);
-  const [confirmedByRole, setConfirmedByRole] =
-    useState<ConfirmedByRole>("demo_reviewer");
+  const [useCombinationMode, setUseCombinationMode] = useState(isInitialCombo);
+  const [componentDrafts, setComponentDrafts] = useState<ComponentDraft[]>(() => {
+    if (initialComponents.length > 0) {
+      return initialComponents.map((c) => ({
+        active_ingredient: c.active_ingredient,
+        strength_value: String(c.strength_value),
+        strength_unit: c.strength_unit,
+      }));
+    }
+    if (initialBrand.trim().toLowerCase().includes("synthcombo")) {
+      return SYNTH_COMBO_DUAL_COMPONENTS.map((c) => ({
+        active_ingredient: c.active_ingredient,
+        strength_value: String(c.strength_value),
+        strength_unit: c.strength_unit,
+      }));
+    }
+    return [];
+  });
+  const [doseText, setDoseText] = useState(
+    provenanceItem?.dose_text ?? item.dose_text ?? ""
+  );
+  const [frequencyText, setFrequencyText] = useState(
+    provenanceItem?.frequency_text ?? item.frequency_text ?? ""
+  );
+  const [timingText, setTimingText] = useState(
+    provenanceItem?.timing_text ?? ""
+  );
+  const [durationText, setDurationText] = useState(
+    provenanceItem?.duration_text ?? item.duration_text ?? ""
+  );
+  const [routeText, setRouteText] = useState(
+    provenanceItem?.route_text ?? item.route ?? "oral"
+  );
+  const [status, setStatus] = useState<MedicationStatus>(
+    provenanceItem?.status ?? item.status
+  );
+  const [confirmedByRole, setConfirmedByRole] = useState<ConfirmedByRole>(
+    (provenanceItem?.confirmed_by_role as ConfirmedByRole | null) ??
+      "demo_reviewer"
+  );
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
-  const [successNotice, setSuccessNotice] = useState<string | null>(null);
+
+  const handleLoadSynthComboDual = () => {
+    setUseCombinationMode(true);
+    setComponentDrafts(
+      SYNTH_COMBO_DUAL_COMPONENTS.map((c) => ({
+        active_ingredient: c.active_ingredient,
+        strength_value: String(c.strength_value),
+        strength_unit: c.strength_unit,
+      }))
+    );
+    setStrengthValue("");
+    setActiveIngredient("");
+  };
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    setSuccessNotice(null);
 
     if (offlinePreview) {
       setFormError(
@@ -121,11 +192,27 @@ function MedicationReviewItemCard({
       return;
     }
 
+    let parsedComponents: IngredientComponent[] | null = null;
+    if (useCombinationMode) {
+      if (componentDrafts.length === 0) {
+        setFormError(
+          "Add at least one active ingredient component or switch off combination product mode."
+        );
+        return;
+      }
+      parsedComponents = componentDrafts.map((c) => ({
+        active_ingredient: c.active_ingredient.trim(),
+        strength_value: Number(c.strength_value),
+        strength_unit: c.strength_unit.trim(),
+      }));
+    }
+
     const parsed = confirmationSchema.safeParse({
       brand_name: brandName,
-      active_ingredient: activeIngredient,
-      strength_value: strengthValue,
-      strength_unit: strengthUnit,
+      active_ingredient: useCombinationMode ? "" : activeIngredient,
+      strength_value: useCombinationMode ? "" : strengthValue,
+      strength_unit: useCombinationMode ? "" : strengthUnit,
+      ingredient_components: parsedComponents,
       dose_text: doseText,
       frequency_text: frequencyText,
       timing_text: timingText,
@@ -144,41 +231,422 @@ function MedicationReviewItemCard({
     }
 
     const val = parsed.data;
-    const numericStrength =
-      val.strength_value !== "" ? Number(val.strength_value) : null;
+    const confirmedFields = buildConfirmedFieldsPayload({
+      brand_name: val.brand_name,
+      active_ingredient: val.active_ingredient,
+      strength_value: val.strength_value,
+      strength_unit: val.strength_unit,
+      ingredient_components: val.ingredient_components ?? null,
+      dose_text: val.dose_text,
+      frequency_text: val.frequency_text,
+      duration_text: val.duration_text,
+      route_text: val.route_text,
+      timing_text: val.timing_text,
+      status: val.status,
+    });
 
     try {
       const res = await confirmMutation.mutateAsync({
         prescription_item_id: item.prescription_item_id,
-        confirmed_fields: {
-          brand_name: val.brand_name || null,
-          active_ingredient: val.active_ingredient || null,
-          strength_value: numericStrength,
-          strength_unit: val.strength_unit || null,
-          strength_text:
-            numericStrength && val.strength_unit
-              ? `${numericStrength} ${val.strength_unit}`
-              : null,
-          dose_text: val.dose_text || null,
-          frequency_text: val.frequency_text || null,
-          timing_text: val.timing_text || null,
-          duration_text: val.duration_text || null,
-          route_text: val.route_text || null,
-          status: val.status,
-        },
+        confirmed_fields: confirmedFields,
         confirmed_by_role: val.confirmed_by_role,
         confirmation_notes: val.confirmation_notes || null,
       });
-      setSuccessNotice(
-        `Confirmation audit recorded (${res.normalization_status}).`
+      onConfirmed(
+        `Confirmation audit recorded (${res.normalization_status}).`,
+        res.needs_confirmation
       );
-      if (!res.needs_confirmation) {
-        setEditing(false);
-      }
     } catch (err) {
       setFormError(formatApiError(err));
     }
   };
+
+  const looksLikeSynthCombo = brandName.toLowerCase().includes("synthcombo");
+
+  return (
+    <form
+      onSubmit={handleConfirm}
+      className="space-y-3 border-t border-[#E7E1D4] pt-3"
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor={`brand-${item.prescription_item_id}`}>
+            Brand / Product Name
+          </Label>
+          <Input
+            id={`brand-${item.prescription_item_id}`}
+            value={brandName}
+            onChange={(e) => setBrandName(e.target.value)}
+            placeholder="e.g., SynthBrand Alpha or SynthCombo Dual"
+          />
+        </div>
+
+        {!useCombinationMode && (
+          <div className="space-y-1">
+            <Label htmlFor={`ing-${item.prescription_item_id}`}>
+              Active Ingredient Code (Optional)
+            </Label>
+            <Input
+              id={`ing-${item.prescription_item_id}`}
+              value={activeIngredient}
+              onChange={(e) => setActiveIngredient(e.target.value)}
+              placeholder="e.g., SYNTH-ING-001"
+            />
+          </div>
+        )}
+
+        {!useCombinationMode && (
+          <>
+            <div className="space-y-1">
+              <Label htmlFor={`str-val-${item.prescription_item_id}`}>
+                Strength Value
+              </Label>
+              <Input
+                id={`str-val-${item.prescription_item_id}`}
+                inputMode="decimal"
+                value={strengthValue}
+                onChange={(e) => setStrengthValue(e.target.value)}
+                placeholder="e.g., 500"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor={`str-unit-${item.prescription_item_id}`}>
+                Strength Unit
+              </Label>
+              <Input
+                id={`str-unit-${item.prescription_item_id}`}
+                value={strengthUnit}
+                onChange={(e) => setStrengthUnit(e.target.value)}
+                placeholder="mg"
+              />
+            </div>
+          </>
+        )}
+
+        <div className="sm:col-span-2 rounded-xl border border-[#D5CCB9] bg-[#F4EFE4]/60 p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-xs font-semibold text-[#0F2342] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={useCombinationMode}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setUseCombinationMode(next);
+                  if (next && componentDrafts.length === 0) {
+                    if (looksLikeSynthCombo) {
+                      handleLoadSynthComboDual();
+                    } else {
+                      setComponentDrafts([
+                        {
+                          active_ingredient: activeIngredient || "",
+                          strength_value: strengthValue || "",
+                          strength_unit: strengthUnit || "mg",
+                        },
+                      ]);
+                    }
+                  }
+                }}
+                className="h-4 w-4 rounded border-[#C8C2B4] accent-[#1B4332]"
+              />
+              <span>Combination product (multiple ingredient components)</span>
+            </label>
+
+            {looksLikeSynthCombo && (
+              <button
+                type="button"
+                onClick={handleLoadSynthComboDual}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#00696D] hover:underline cursor-pointer"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Load SynthCombo Dual (325 mg / 10 mg)
+              </button>
+            )}
+          </div>
+
+          {useCombinationMode && (
+            <div className="space-y-2">
+              {componentDrafts.map((comp, idx) => (
+                <div
+                  key={idx}
+                  className="grid gap-2 sm:grid-cols-12 items-end rounded-lg border border-[#E5DEC9] bg-[#FFFDF8] p-2.5"
+                >
+                  <div className="sm:col-span-5 space-y-1">
+                    <Label
+                      htmlFor={`comp-ing-${item.prescription_item_id}-${idx}`}
+                      className="text-xs"
+                    >
+                      Ingredient Code
+                    </Label>
+                    <Input
+                      id={`comp-ing-${item.prescription_item_id}-${idx}`}
+                      value={comp.active_ingredient}
+                      onChange={(e) => {
+                        const next = [...componentDrafts];
+                        next[idx] = {
+                          ...comp,
+                          active_ingredient: e.target.value,
+                        };
+                        setComponentDrafts(next);
+                      }}
+                      placeholder="SYNTH-ING-001"
+                    />
+                  </div>
+                  <div className="sm:col-span-3 space-y-1">
+                    <Label
+                      htmlFor={`comp-val-${item.prescription_item_id}-${idx}`}
+                      className="text-xs"
+                    >
+                      Strength
+                    </Label>
+                    <Input
+                      id={`comp-val-${item.prescription_item_id}-${idx}`}
+                      inputMode="decimal"
+                      value={comp.strength_value}
+                      onChange={(e) => {
+                        const next = [...componentDrafts];
+                        next[idx] = { ...comp, strength_value: e.target.value };
+                        setComponentDrafts(next);
+                      }}
+                      placeholder="325"
+                    />
+                  </div>
+                  <div className="sm:col-span-3 space-y-1">
+                    <Label
+                      htmlFor={`comp-unit-${item.prescription_item_id}-${idx}`}
+                      className="text-xs"
+                    >
+                      Unit
+                    </Label>
+                    <Input
+                      id={`comp-unit-${item.prescription_item_id}-${idx}`}
+                      value={comp.strength_unit}
+                      onChange={(e) => {
+                        const next = [...componentDrafts];
+                        next[idx] = { ...comp, strength_unit: e.target.value };
+                        setComponentDrafts(next);
+                      }}
+                      placeholder="mg"
+                    />
+                  </div>
+                  <div className="sm:col-span-1 flex justify-end">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove component ${idx + 1}`}
+                      onClick={() =>
+                        setComponentDrafts(
+                          componentDrafts.filter((_, i) => i !== idx)
+                        )
+                      }
+                    >
+                      <Trash2
+                        className="h-4 w-4 text-[#BA1A1A]"
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setComponentDrafts([
+                    ...componentDrafts,
+                    {
+                      active_ingredient: "",
+                      strength_value: "",
+                      strength_unit: "mg",
+                    },
+                  ])
+                }
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add ingredient component
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor={`dose-${item.prescription_item_id}`}>
+            Dose Instruction
+          </Label>
+          <Input
+            id={`dose-${item.prescription_item_id}`}
+            value={doseText}
+            onChange={(e) => setDoseText(e.target.value)}
+            placeholder="e.g., 1 tablet"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor={`freq-${item.prescription_item_id}`}>Frequency</Label>
+          <Input
+            id={`freq-${item.prescription_item_id}`}
+            value={frequencyText}
+            onChange={(e) => setFrequencyText(e.target.value)}
+            placeholder="e.g., twice daily"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor={`status-${item.prescription_item_id}`}>
+            Medication Status
+          </Label>
+          <Select
+            value={status}
+            onValueChange={(v) => setStatus(v as MedicationStatus)}
+          >
+            <SelectTrigger id={`status-${item.prescription_item_id}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="otc">OTC</SelectItem>
+              <SelectItem value="leftover">Leftover</SelectItem>
+              <SelectItem value="historical">Historical</SelectItem>
+              <SelectItem value="discontinued">Discontinued</SelectItem>
+              <SelectItem value="uncertain">Uncertain</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor={`role-${item.prescription_item_id}`}>
+            Confirmed By Role
+          </Label>
+          <Select
+            value={confirmedByRole}
+            onValueChange={(v) => setConfirmedByRole(v as ConfirmedByRole)}
+          >
+            <SelectTrigger id={`role-${item.prescription_item_id}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="demo_reviewer">Demo reviewer</SelectItem>
+              <SelectItem value="patient">Patient</SelectItem>
+              <SelectItem value="caregiver">Caregiver</SelectItem>
+              <SelectItem value="clinician">Clinician</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor={`dur-${item.prescription_item_id}`}>
+            Duration (Optional)
+          </Label>
+          <Input
+            id={`dur-${item.prescription_item_id}`}
+            value={durationText}
+            onChange={(e) => setDurationText(e.target.value)}
+            placeholder="e.g., 7 days"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor={`route-${item.prescription_item_id}`}>
+            Route (Optional)
+          </Label>
+          <Input
+            id={`route-${item.prescription_item_id}`}
+            value={routeText}
+            onChange={(e) => setRouteText(e.target.value)}
+            placeholder="oral"
+          />
+        </div>
+
+        <div className="space-y-1 sm:col-span-2">
+          <Label htmlFor={`timing-${item.prescription_item_id}`}>
+            Timing Schedule (Optional — e.g., morning, evening)
+          </Label>
+          <Input
+            id={`timing-${item.prescription_item_id}`}
+            value={timingText}
+            onChange={(e) => setTimingText(e.target.value)}
+            placeholder="e.g., morning, evening, or leave blank if unscheduled"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <Label htmlFor={`notes-${item.prescription_item_id}`}>
+          Audit Confirmation Notes (Optional)
+        </Label>
+        <Input
+          id={`notes-${item.prescription_item_id}`}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Note source label verification or discrepancy"
+        />
+      </div>
+
+      {formError && (
+        <p className="text-xs font-semibold text-[#BA1A1A]" role="alert">
+          {formError}
+        </p>
+      )}
+
+      <div className="flex justify-end gap-2">
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={confirmMutation.isPending}
+        >
+          {confirmMutation.isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Saving confirmation...
+            </>
+          ) : (
+            "Confirm & normalize entry"
+          )}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function MedicationReviewItemCard({
+  item,
+  provenanceItem,
+  token,
+  patientId,
+  offlinePreview,
+}: {
+  item: ExtractedMedicationResponseItem;
+  provenanceItem?: MedicationItemWithProvenance;
+  token: string | null;
+  patientId: string;
+  offlinePreview: boolean;
+}) {
+  const [editing, setEditing] = useState(item.needs_confirmation);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
+
+  const serverSignature = JSON.stringify([
+    item.prescription_item_id,
+    provenanceItem?.brand_name ?? item.brand_name,
+    provenanceItem?.active_ingredient ?? item.active_ingredient,
+    provenanceItem?.strength_value ?? item.strength?.value ?? null,
+    provenanceItem?.strength_unit ?? item.strength?.unit ?? null,
+    provenanceItem?.dose_text ?? item.dose_text,
+    provenanceItem?.frequency_text ?? item.frequency_text,
+    provenanceItem?.timing_text ?? "",
+    provenanceItem?.duration_text ?? item.duration_text,
+    provenanceItem?.route_text ?? item.route,
+    provenanceItem?.status ?? item.status,
+    item.needs_confirmation,
+    item.normalization_status,
+    provenanceItem?.confirmed_at ?? null,
+    provenanceItem?.ingredient_components ?? [],
+  ]);
+
+  const savedComponents = provenanceItem?.ingredient_components ?? [];
+  const savedTiming = provenanceItem?.timing_text;
 
   return (
     <div className="rounded-xl border border-[#DAD4C6] bg-[#FFFDF8] p-4 space-y-3">
@@ -186,9 +654,11 @@ function MedicationReviewItemCard({
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-display text-base font-semibold text-[#0F2342]">
-              {item.brand_name || "Unresolved medication entry"}
+              {provenanceItem?.brand_name ||
+                item.brand_name ||
+                "Unresolved medication entry"}
             </h3>
-            <MedicationStatusBadge status={item.status} />
+            <MedicationStatusBadge status={provenanceItem?.status ?? item.status} />
             <ConfirmationIndicator
               needsConfirmation={item.needs_confirmation}
               normalizationStatus={item.normalization_status}
@@ -197,6 +667,24 @@ function MedicationReviewItemCard({
           <p className="tabular-mono text-xs text-[#434E5E] bg-[#F4EFE4] rounded px-2.5 py-1.5 border border-[#E7E1D4]">
             Original wording: &ldquo;{item.source_text}&rdquo;
           </p>
+          {(savedComponents.length > 0 || savedTiming) && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {savedComponents.map((comp, idx) => (
+                <span
+                  key={idx}
+                  className="tabular-mono rounded border border-[#C7D6C8] bg-[#E5EDE6]/70 px-2 py-0.5 text-[11px] font-medium text-[#1B4332]"
+                >
+                  {comp.active_ingredient} ({comp.strength_value}{" "}
+                  {comp.strength_unit})
+                </span>
+              ))}
+              {savedTiming && (
+                <span className="tabular-mono rounded border border-[#B5DFE1] bg-[#E0F4F5]/75 px-2 py-0.5 text-[11px] font-medium text-[#004F52]">
+                  Schedule: {savedTiming}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -239,198 +727,20 @@ function MedicationReviewItemCard({
       )}
 
       {editing && (
-        <form
-          onSubmit={handleConfirm}
-          className="space-y-3 border-t border-[#E7E1D4] pt-3"
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor={`brand-${item.prescription_item_id}`}>
-                Brand / Product Name
-              </Label>
-              <Input
-                id={`brand-${item.prescription_item_id}`}
-                value={brandName}
-                onChange={(e) => setBrandName(e.target.value)}
-                placeholder="e.g., SynthBrand Alpha"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`ing-${item.prescription_item_id}`}>
-                Active Ingredient Code (Optional)
-              </Label>
-              <Input
-                id={`ing-${item.prescription_item_id}`}
-                value={activeIngredient}
-                onChange={(e) => setActiveIngredient(e.target.value)}
-                placeholder="e.g., SYNTH-ING-001"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`str-val-${item.prescription_item_id}`}>
-                Strength Value
-              </Label>
-              <Input
-                id={`str-val-${item.prescription_item_id}`}
-                inputMode="decimal"
-                value={strengthValue}
-                onChange={(e) => setStrengthValue(e.target.value)}
-                placeholder="e.g., 500"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`str-unit-${item.prescription_item_id}`}>
-                Strength Unit
-              </Label>
-              <Input
-                id={`str-unit-${item.prescription_item_id}`}
-                value={strengthUnit}
-                onChange={(e) => setStrengthUnit(e.target.value)}
-                placeholder="mg"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`dose-${item.prescription_item_id}`}>
-                Dose Instruction
-              </Label>
-              <Input
-                id={`dose-${item.prescription_item_id}`}
-                value={doseText}
-                onChange={(e) => setDoseText(e.target.value)}
-                placeholder="e.g., 1 tablet"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`freq-${item.prescription_item_id}`}>
-                Frequency
-              </Label>
-              <Input
-                id={`freq-${item.prescription_item_id}`}
-                value={frequencyText}
-                onChange={(e) => setFrequencyText(e.target.value)}
-                placeholder="e.g., twice daily"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`status-${item.prescription_item_id}`}>
-                Medication Status
-              </Label>
-              <Select
-                value={status}
-                onValueChange={(v) => setStatus(v as MedicationStatus)}
-              >
-                <SelectTrigger id={`status-${item.prescription_item_id}`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="otc">OTC</SelectItem>
-                  <SelectItem value="leftover">Leftover</SelectItem>
-                  <SelectItem value="historical">Historical</SelectItem>
-                  <SelectItem value="discontinued">Discontinued</SelectItem>
-                  <SelectItem value="uncertain">Uncertain</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`role-${item.prescription_item_id}`}>
-                Confirmed By Role
-              </Label>
-              <Select
-                value={confirmedByRole}
-                onValueChange={(v) => setConfirmedByRole(v as ConfirmedByRole)}
-              >
-                <SelectTrigger id={`role-${item.prescription_item_id}`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="demo_reviewer">Demo reviewer</SelectItem>
-                  <SelectItem value="patient">Patient</SelectItem>
-                  <SelectItem value="caregiver">Caregiver</SelectItem>
-                  <SelectItem value="clinician">Clinician</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`dur-${item.prescription_item_id}`}>
-                Duration (Optional)
-              </Label>
-              <Input
-                id={`dur-${item.prescription_item_id}`}
-                value={durationText}
-                onChange={(e) => setDurationText(e.target.value)}
-                placeholder="e.g., 7 days"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`route-${item.prescription_item_id}`}>
-                Route (Optional)
-              </Label>
-              <Input
-                id={`route-${item.prescription_item_id}`}
-                value={routeText}
-                onChange={(e) => setRouteText(e.target.value)}
-                placeholder="oral"
-              />
-            </div>
-
-            <div className="space-y-1 sm:col-span-2">
-              <Label htmlFor={`timing-${item.prescription_item_id}`}>
-                Timing Schedule (Optional — e.g., morning, evening)
-              </Label>
-              <Input
-                id={`timing-${item.prescription_item_id}`}
-                value={timingText}
-                onChange={(e) => setTimingText(e.target.value)}
-                placeholder="e.g., morning, evening, or leave blank if unscheduled"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <Label htmlFor={`notes-${item.prescription_item_id}`}>
-              Audit Confirmation Notes (Optional)
-            </Label>
-            <Input
-              id={`notes-${item.prescription_item_id}`}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Note source label verification or discrepancy"
-            />
-          </div>
-
-          {formError && (
-            <p className="text-xs font-semibold text-[#BA1A1A]" role="alert">
-              {formError}
-            </p>
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button
-              type="submit"
-              variant="secondary"
-              disabled={confirmMutation.isPending}
-            >
-              {confirmMutation.isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Saving confirmation...
-                </>
-              ) : (
-                "Confirm & normalize entry"
-              )}
-            </Button>
-          </div>
-        </form>
+        <MedicationConfirmForm
+          key={serverSignature}
+          item={item}
+          provenanceItem={provenanceItem}
+          token={token}
+          patientId={patientId}
+          offlinePreview={offlinePreview}
+          onConfirmed={(notice, needsConfirmation) => {
+            setSuccessNotice(notice);
+            if (!needsConfirmation) {
+              setEditing(false);
+            }
+          }}
+        />
       )}
     </div>
   );
@@ -474,6 +784,7 @@ export function IntakeView() {
   const [uploadPrescriber, setUploadPrescriber] = useState("");
   const [uploadDate, setUploadDate] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -483,6 +794,22 @@ export function IntakeView() {
     patientId,
     !offlinePreview && Boolean(patientId)
   );
+  const medsQuery = usePatientMedicationsQuery(
+    token,
+    patientId,
+    !offlinePreview && Boolean(patientId)
+  );
+
+  const provenanceByItemId = useMemo(() => {
+    const list = offlinePreview
+      ? OFFLINE_PREVIEW_MEDICATIONS.medications
+      : (medsQuery.data?.medications ?? []);
+    const map = new Map<string, MedicationItemWithProvenance>();
+    for (const m of list) {
+      map.set(m.prescription_item_id, m);
+    }
+    return map;
+  }, [offlinePreview, medsQuery.data?.medications]);
   const sources = useMemo(
     () =>
       offlinePreview
@@ -622,6 +949,9 @@ export function IntakeView() {
       setUploadSourceLabel("");
       setUploadPrescriber("");
       setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     } catch (err) {
       setUploadProgress(null);
       setUploadError(formatApiError(err));
@@ -967,6 +1297,7 @@ export function IntakeView() {
                             Browse local file
                           </Label>
                           <input
+                            ref={fileInputRef}
                             id="prescription-file-input"
                             type="file"
                             accept="image/png,image/jpeg,application/pdf"
@@ -1134,22 +1465,53 @@ export function IntakeView() {
                           status={activeSourceDetail.extraction_status}
                         />
                         {!offlinePreview &&
-                          activeSourceDetail.medications.length > 0 && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setReextractError(null);
-                                setReextractDialogOpen(true);
-                              }}
-                            >
-                              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                              Re-extract
-                            </Button>
-                          )}
+                          activeSourceDetail.medications.length > 0 && (() => {
+                            const hasConfirmedHistory =
+                              activeSourceDetail.medications.some((m) =>
+                                Boolean(
+                                  provenanceByItemId.get(m.prescription_item_id)
+                                    ?.confirmed_at
+                                )
+                              );
+                            return (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={hasConfirmedHistory}
+                                title={
+                                  hasConfirmedHistory
+                                    ? "Re-extraction is disabled after confirmation audit history is recorded"
+                                    : "Re-run extraction on unconfirmed source"
+                                }
+                                onClick={() => {
+                                  if (hasConfirmedHistory) return;
+                                  setReextractError(null);
+                                  setReextractDialogOpen(true);
+                                }}
+                              >
+                                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                                Re-extract
+                              </Button>
+                            );
+                          })()}
                       </div>
                     </div>
+
+                    {!offlinePreview &&
+                      activeSourceDetail.medications.some((m) =>
+                        Boolean(
+                          provenanceByItemId.get(m.prescription_item_id)
+                            ?.confirmed_at
+                        )
+                      ) && (
+                        <div className="rounded-lg border border-[#D5CCB9] bg-[#F2ECE0]/70 px-3 py-2 text-xs text-[#434E5E]">
+                          <strong>Re-extraction locked:</strong> Confirmation
+                          audit history has already been recorded for this
+                          source. Use <em>Edit / Confirm</em> on an entry below
+                          to append a new confirmation audit event.
+                        </div>
+                      )}
 
                     {activeSourceDetail.document_warnings.length > 0 && (
                       <div className="rounded-lg border border-[#B5DFE1] bg-[#E0F4F5]/65 p-3 text-xs text-[#004F52]">
@@ -1189,6 +1551,9 @@ export function IntakeView() {
                           <MedicationReviewItemCard
                             key={item.prescription_item_id}
                             item={item}
+                            provenanceItem={provenanceByItemId.get(
+                              item.prescription_item_id
+                            )}
                             token={token}
                             patientId={patient.patient_id}
                             offlinePreview={offlinePreview}
@@ -1225,6 +1590,18 @@ export function IntakeView() {
           error={reextractError}
           onConfirm={async () => {
             setReextractError(null);
+            const hasConfirmedHistory = activeSourceDetail.medications.some(
+              (m) =>
+                Boolean(
+                  provenanceByItemId.get(m.prescription_item_id)?.confirmed_at
+                )
+            );
+            if (hasConfirmedHistory) {
+              setReextractError(
+                "Re-extraction cannot run because confirmation audit history is already recorded for this source. Use Edit / Confirm on individual entries instead."
+              );
+              return;
+            }
             try {
               await extractMutation.mutateAsync({
                 source_id: activeSourceDetail.source_id,
@@ -1232,7 +1609,16 @@ export function IntakeView() {
               });
               setReextractDialogOpen(false);
             } catch (err) {
-              setReextractError(formatApiError(err));
+              if (
+                err instanceof ApiClientError &&
+                err.code === "CONFIRMATION_ALREADY_RECORDED"
+              ) {
+                setReextractError(
+                  "Re-extraction is blocked because this source already has confirmed medication audit history. Edit individual entries directly to record an updated confirmation."
+                );
+              } else {
+                setReextractError(formatApiError(err));
+              }
             }
           }}
         />
