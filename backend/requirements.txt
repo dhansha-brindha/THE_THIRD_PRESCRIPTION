@@ -1,0 +1,10 @@
+# Core FastAPI & Pydantic v2 stack (Python 3.14 compatible)
+fastapi==0.170.9
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+
+# Testing & code quality
+pytest==9.2.0
+httpx==0.29.0
+ruff==0.17.8
